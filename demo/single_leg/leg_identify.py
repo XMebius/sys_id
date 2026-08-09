@@ -241,7 +241,53 @@ def parse_args():
     p.add_argument("--data_dir", type=str, default=None,
                    help="Path to data directory (defaults to <repo_root>/data)")
     p.add_argument("--no-plot", action="store_true", help="Skip the comparison plots")
+    p.add_argument("--val-frac", type=float, default=0.3,
+                   help="Fraction of the dataset (taken from the end) held out for "
+                        "validation. The solver never sees it. Set 0 to train on all data.")
+    p.add_argument("--rate", type=float, default=200.0,
+                   help="Sample rate of the dataset (Hz), only used for plot time axes")
+    p.add_argument("--save-fig", type=str, default=None,
+                   help="Save the validation trace figure to this path (works with --no-plot)")
     return p.parse_args()
+
+def plot_validation_traces(q, dq, ddq, tau, phi_hat, leg_dyn, rate,
+                           save_path=None, show=True):
+    """
+    Validation traces in the style of Fig. 4 of the LMI paper: joint angles on
+    the left, measured vs predicted torques on the right, on data the solver
+    has never seen. The closer the two torque lines, the better the identified
+    model generalizes (as opposed to memorizing the training segment).
+    """
+    Y, _ = get_y_tau(q, dq, ddq, tau, leg_dyn)
+    tau_pred = (np.vstack(Y) @ phi_hat).reshape(-1, leg_dyn.nv).T   # (3, N)
+    t = np.arange(q.shape[1]) / rate
+    names = ["abad", "thigh", "calf"]
+
+    fig, axes = plt.subplots(3, 2, figsize=(11, 7), sharex=True)
+    for k in range(3):
+        rmse = np.sqrt(np.mean((tau_pred[k] - tau[k]) ** 2))
+        axes[k, 0].plot(t, q[k], color="#1565c0", lw=1.0)
+        axes[k, 0].set_ylabel(f"{names[k]}\nangle (rad)")
+        axes[k, 1].plot(t, tau[k], color="#616161", lw=1.0, label="measured")
+        axes[k, 1].plot(t, tau_pred[k], color="#c62828", lw=1.0, ls="--",
+                        label="identified")
+        axes[k, 1].set_ylabel("torque (Nm)")
+        axes[k, 1].set_title(f"RMSE = {rmse:.2e} Nm", fontsize=9, loc="right")
+        for ax in axes[k]:
+            ax.grid(alpha=0.3)
+    axes[0, 1].legend(loc="upper right", fontsize=9)
+    axes[2, 0].set_xlabel("time (s)")
+    axes[2, 1].set_xlabel("time (s)")
+    fig.suptitle("Validation segment: measured vs identified-model torque "
+                 "(data never seen by the solver)")
+    fig.tight_layout()
+    if save_path:
+        fig.savefig(save_path, dpi=130)
+        print(f"validation trace figure saved to {save_path}")
+    if show:
+        plt.show()
+    plt.close(fig)
+
 
 def main():
     # Step 1: Parse arguments and set up paths
@@ -255,21 +301,48 @@ def main():
     # For the NLS solver, you can set mesh_dir=None.
     mesh_dir = robot_paths["mesh_dir"] if args.solver == "lmi" else None
 
-    # Step 2: Load and optionally filter data.
+    # Step 2: Load and optionally filter data, then split train / validation.
+    # The tail of the recording is held out: the solver only sees the head,
+    # and all trace plots / validation RMSE come from the tail (same protocol
+    # as the LMI paper, which validated on the samples after the training set).
     # phi_true is None for real-robot data; it is only used for scoring.
     q, dq, ddq, tau, phi_true = load_data(data_dir, args.robot, args.filter)
+    N = q.shape[1]
+    n_val = int(round(args.val_frac * N))
+    n_tr = N - n_val
+    tr = slice(0, n_tr)
+    val = slice(n_tr, N)
+    print(f"dataset: {N} samples -> train {n_tr}, validation {n_val}")
 
     # Step 3: Build dynamics model of the leg.
     # This is needed to compute the regressor matrix.
     leg_dyn = FixedBaseDynamics(robot_paths["urdf"], robot_paths["config"], mesh_dir)
 
-    # Step 4: Solve for inertial parameters using the selected solver
+    # Step 4: Solve for inertial parameters on the TRAINING segment only
     if args.solver == "lmi":
-        solve_lmi(q, dq, ddq, tau, leg_dyn, phi_true, not args.no_plot)
+        phi_hat = solve_lmi(q[:, tr], dq[:, tr], ddq[:, tr], tau[:, tr],
+                            leg_dyn, phi_true, not args.no_plot)
     elif args.solver == "nls":
-        solve_nls(q, dq, ddq, tau, leg_dyn, phi_true, not args.no_plot)
+        phi_hat = solve_nls(q[:, tr], dq[:, tr], ddq[:, tr], tau[:, tr],
+                            leg_dyn, phi_true, not args.no_plot)
     else:
         raise ValueError(f"Unknown solver '{args.solver}'")
+
+    # Step 5: Validation on the held-out segment
+    if n_val > 0:
+        print("\n" + "=" * 71)
+        print(f"Validation on the held-out tail ({n_val} samples)")
+        print("=" * 71)
+        leg_dyn.print_tau_prediction_rmse(q[:, val], dq[:, val], ddq[:, val],
+                                          tau[:, val], leg_dyn.get_phi_nominal(),
+                                          "Nominal (validation)")
+        leg_dyn.print_tau_prediction_rmse(q[:, val], dq[:, val], ddq[:, val],
+                                          tau[:, val], phi_hat,
+                                          "Identified (validation)")
+        if args.save_fig or not args.no_plot:
+            plot_validation_traces(q[:, val], dq[:, val], ddq[:, val], tau[:, val],
+                                   phi_hat, leg_dyn, args.rate,
+                                   save_path=args.save_fig, show=not args.no_plot)
 
 
 if __name__ == "__main__":
