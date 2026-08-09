@@ -415,7 +415,8 @@ class RigidBodyDynamics(ABC):
         g_local = R_i.T @ self.g  # self.g is model gravity linear (world), convert to local
         a_lin_eff = a_lin - g_local
 
-        a_eff = pin.Motion(a_ang, a_lin_eff)
+        # Pinocchio's constructor signature is Motion(linear, angular)
+        a_eff = pin.Motion(a_lin_eff, a_ang)
 
         # Y_m(a_eff) + crf(v)*Y_m(v)
         Ym_a = self._Y_momentum_local(a_eff)
@@ -435,12 +436,19 @@ class RigidBodyDynamics(ABC):
 
     def compute_W1_W2_momentum_recursive(self, q: np.ndarray, dq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """
-        Compute momentum-based regressors recursively, 
+        Compute momentum-based regressors recursively,
         using Pinocchio forwardKinematics with ddq = 0 internally.
 
-        W2(q,dq): nv x (10*num_links) such that p = W2 * phi
-        W1(q,dq): nv x (10*num_links) such that dot(p) = tau + W1 * phi
-                (rigid-body drift incl. gravity; friction handled separately)
+        W2(q,dq): nv x (10*num_links) such that p = M(q) dq = W2 * phi
+        W1(q,dq): nv x (10*num_links) such that
+                W1 * phi = C(q,dq) dq + g(q) = rnea(q, dq, ddq=0)
+                i.e. the classical regressor evaluated at zero acceleration
+                (rigid-body drift incl. gravity; friction handled separately).
+                Note: this is NOT the momentum-rate drift. The momentum balance
+                reads dot(p) = tau + C^T dq - g, and C^T dq - g differs from
+                W1 * phi (C is not symmetric and gravity enters with the
+                opposite sign). A ddq-free momentum formulation would need W1
+                redefined accordingly.
         """
         # 0) Make sure kinematics are updated with ddq=0 (momentum form avoids ddq measurement)
         ddq0 = np.zeros(self.nv, dtype=np.float64)
