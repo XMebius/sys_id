@@ -4,6 +4,11 @@ robot:
   # foot is behind a FIXED joint, so it is merged into the calf by Pinocchio;
   # it still counts toward the total.  0.08629 + 1.71551 + 0.377 + 0.05
   mass: 2.2288 # Kg
+  # Safety margin on the bounding-ellipsoid semi-axes (LMI solver only).
+  # The hip's CAD inertia is not density-realizable inside the exact hip.STL
+  # bounding box (min feasible scale measured at 1.082), so tr(J Q) >= 0 would
+  # exclude even the nominal parameters without this margin.
+  bounding_ellipsoid_scale: 1.2
   end_effectors_frame_names:
     - "link_front_left_foot"
   # Must follow the Pinocchio kinematic tree: child link of joints 1..3.

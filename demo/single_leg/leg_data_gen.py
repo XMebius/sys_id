@@ -39,7 +39,9 @@ import numpy as np
 import pinocchio as pin
 import mujoco
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
+sys.path.insert(
+    0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+)
 
 from src.dynamics.fixed_base_dynamics import FixedBaseDynamics  # noqa: E402
 
@@ -59,6 +61,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__
 URDF = os.path.join(ROOT, "files", "dobot_quad_v2", "urdf", "dobot_leg.urdf")
 CONFIG = os.path.join(ROOT, "files", "dobot_quad_v2", "dobot_leg_config.yaml")
 LEG_XML = os.path.join(ROOT, "files", "dobot_quad_v2", "mujoco", "dobot_leg.xml")
+MESH_DIR = os.path.join(ROOT, "files", "dobot_quad_v2", "meshes")
 
 # 激励轨迹中心：腿必须弯着。thigh=calf=0 时大腿和小腿的转轴平行且连杆共线，
 # 两者对关节力矩的贡献高度相关，回归矩阵会病态。
@@ -75,32 +78,60 @@ def phi_from_inertias(inertias, njoints):
     """按 Pinocchio 的 toDynamicParameters() 顺序拼出 phi 向量（10*(njoints-1)）。"""
     phi = np.zeros(10 * (njoints - 1))
     for jid in range(1, njoints):
-        phi[10 * (jid - 1):10 * jid] = inertias[jid].toDynamicParameters()
+        phi[10 * (jid - 1) : 10 * jid] = inertias[jid].toDynamicParameters()
     return phi
 
 
-def _is_physically_consistent(I: pin.Inertia, tol=1e-12):
-    """
-    检查伪惯量 J 是否正定（完全物理一致 / 密度可实现）。
-    J = [[0.5*tr(Ibar)*E - Ibar, h], [h^T, m]]，Ibar 是**绕 body 原点**的二阶矩。
-    """
+def _pseudo_inertia(I: pin.Inertia) -> np.ndarray:
+    """J = [[0.5*tr(Ibar)*E - Ibar, h], [h^T, m]]，Ibar 是**绕 body 原点**的二阶矩。"""
     m = I.mass
-    if m <= 0:
-        return False, -1.0
-    h = np.asarray(I.lever) * m
     c = np.asarray(I.lever)
+    h = m * c
     Ibar = np.asarray(I.inertia) + m * (pin.skew(c) @ pin.skew(c).T)
     J = np.zeros((4, 4))
     J[:3, :3] = 0.5 * np.trace(Ibar) * np.eye(3) - Ibar
     J[:3, 3] = h
     J[3, :3] = h
     J[3, 3] = m
-    lam = float(np.min(np.linalg.eigvalsh(J)))
+    return J
+
+
+def _is_physically_consistent(I: pin.Inertia, tol=1e-12):
+    """检查伪惯量 J 是否正定（完全物理一致 / 密度可实现）。"""
+    if I.mass <= 0:
+        return False, -1.0
+    lam = float(np.min(np.linalg.eigvalsh(_pseudo_inertia(I))))
     return lam > tol, lam
 
 
-def perturb_inertias(model, scale=0.15, com_shift=0.05, rot_scale=0.3,
-                     seed=0, verbose=True):
+def _ellipsoid_feasible(I: pin.Inertia, ell) -> bool:
+    """
+    检查惯性参数是否与包围椭球几何相容：CoM 在椭球内（LMI 论文 eq.22 的 C>=0），
+    且 tr(J Q) >= 0（Thm 4 的椭球密度可实现性）。
+
+    真实机器人的质量分布必然位于其真实几何内部，所以人为扰动出来的 phi_true 也
+    必须满足这两条 —— 否则我们是在模拟一台物理上不可能的机器人，LMI 的椭球约束
+    会把解硬推离"真值"，实验就失去意义了。
+    """
+    semi = np.asarray(ell["semi_axes"], dtype=float)
+    ctr = np.asarray(ell["center"], dtype=float)
+    c = np.asarray(I.lever)
+    if np.sum(((c - ctr) / semi) ** 2) > 1.0:
+        return False
+    # 与 lmi_solver._construct_ellipsoid_matrix 相同的 Q（numpy 版）
+    A = np.diag(1.0 / semi ** 2)
+    Q = np.zeros((4, 4))
+    Q[:3, :3] = -A
+    Q[:3, 3] = A @ ctr
+    Q[3, :3] = A @ ctr
+    Q[3, 3] = 1.0 - ctr @ A @ ctr
+    return float(np.trace(_pseudo_inertia(I) @ Q)) >= 0.0
+
+
+def perturb_inertias(
+    model, scale=0.15, com_shift=0.05, rot_scale=0.3, seed=0,
+    ellipsoids=None, verbose=True
+):
     """
     给每个 link 施加**已知**的惯性参数扰动，返回 (inertias, phi_true)。
 
@@ -111,6 +142,9 @@ def perturb_inertias(model, scale=0.15, com_shift=0.05, rot_scale=0.3,
                 S = diag(1+u1, 1+u2, 1+u3) 是合同变换（保正定），
                 R 是一个小随机旋转（角度 ~ scale*rot_scale rad），用来引入非零惯性积，
                 否则 Ixy/Ixz/Iyz 恒为 0，辨识问题会退化。
+
+    传入 ellipsoids（逐 link 包围椭球，与 LMI 求解器同一套）时，扰动结果还必须
+    满足椭球几何相容性（见 _ellipsoid_feasible）——不满足就收缩重试。
     """
     rng = np.random.default_rng(seed)
     inertias = [model.inertias[i].copy() for i in range(model.njoints)]
@@ -131,23 +165,30 @@ def perturb_inertias(model, scale=0.15, com_shift=0.05, rot_scale=0.3,
             Ic = 0.5 * (Ic + Ic.T)
             cand = pin.Inertia(m, c, Ic)
             ok, _ = _is_physically_consistent(cand)
+            if ok and ellipsoids is not None:
+                ok = _ellipsoid_feasible(cand, ellipsoids[jid - 1])
             if ok:
                 inertias[jid] = cand
                 break
             scale_try = scale * 0.7 ** (attempt + 1)  # 收缩后重试
             scale = max(scale_try, 1e-4)
         else:
-            raise RuntimeError(f"link {jid} 扰动后无法保持物理一致性")
+            raise RuntimeError(f"link {jid} 扰动后无法保持物理/几何一致性")
 
     phi_true = phi_from_inertias(inertias, model.njoints)
 
     if verbose:
         m0 = sum(model.inertias[i].mass for i in range(1, model.njoints))
         m1 = sum(inertias[i].mass for i in range(1, model.njoints))
-        print(f"[扰动] 总质量 {m0:.6f} kg -> {m1:.6f} kg  (变化 {100*(m1-m0)/m0:+.2f}%)")
-        lam_min = min(_is_physically_consistent(inertias[i])[1]
-                      for i in range(1, model.njoints))
-        print(f"[扰动] 扰动后所有 link 的伪惯量最小特征值 = {lam_min:.3e} (>0 即物理一致)")
+        print(
+            f"[扰动] 总质量 {m0:.6f} kg -> {m1:.6f} kg  (变化 {100*(m1-m0)/m0:+.2f}%)"
+        )
+        lam_min = min(
+            _is_physically_consistent(inertias[i])[1] for i in range(1, model.njoints)
+        )
+        print(
+            f"[扰动] 扰动后所有 link 的伪惯量最小特征值 = {lam_min:.3e} (>0 即物理一致)"
+        )
 
     return inertias, phi_true
 
@@ -314,18 +355,26 @@ def simulate(mj_model, mj_data, ref, duration, rate, dt_sim, Kp, Kd, viewer=None
 # --------------------------------------------------------------------------- #
 def parse_args():
     p = argparse.ArgumentParser(description="单腿辨识：MuJoCo 数据生成（虚拟机器人）")
-    p.add_argument("--name", type=str, default="dobot_leg",
-                   help="数据集名，输出 data/<name>_robot_*.dat")
-    p.add_argument("--view", action="store_true",
-                   help="打开 MuJoCo 原生 viewer 看激励动作（不写文件）")
+    p.add_argument(
+        "--name",
+        type=str,
+        default="dobot_leg",
+        help="数据集名，输出 data/<name>_robot_*.dat",
+    )
+    p.add_argument(
+        "--view",
+        action="store_true",
+        help="打开 MuJoCo 原生 viewer 看激励动作（不写文件）",
+    )
     p.add_argument("--duration", type=float, default=30.0, help="激励时长 (s)")
     p.add_argument("--rate", type=float, default=200.0, help="采样率 (Hz)")
     p.add_argument("--dt-sim", type=float, default=1e-4, help="MuJoCo 积分步长 (s)")
     p.add_argument("--perturb", type=float, default=0.20, help="惯性参数扰动幅度")
     p.add_argument("--seed", type=int, default=0, help="扰动/激励随机种子")
     p.add_argument("--pd-bw", type=float, default=8.0, help="PD 跟踪带宽 (Hz)")
-    p.add_argument("--data_dir", type=str, default=None,
-                   help="输出目录（默认 <repo_root>/data）")
+    p.add_argument(
+        "--data_dir", type=str, default=None, help="输出目录（默认 <repo_root>/data）"
+    )
     return p.parse_args()
 
 
@@ -338,11 +387,16 @@ def main():
     print("=" * 88)
 
     # ---- 1. 名义模型 -> 施加已知扰动得到"真实"机器人 ----
-    dyn = FixedBaseDynamics(URDF, CONFIG)
+    # mesh_dir 触发包围椭球计算（STL 包围盒 x config 里的裕量系数）：
+    # 扰动必须尊重椭球几何，否则会造出"质量分布跑到几何外面"的不可能机器人，
+    # LMI 的椭球约束会把解硬推离真值，实验失去意义。
+    dyn = FixedBaseDynamics(URDF, CONFIG, MESH_DIR)
     model = dyn.rmodel
-    print(f"[1/3] 施加扰动 (scale={args.perturb}, seed={args.seed})")
+    print(f"[1/3] 施加扰动 (scale={args.perturb}, seed={args.seed}，受包围椭球约束)")
     inertias, phi_true = perturb_inertias(
-        model, scale=args.perturb, com_shift=0.03, rot_scale=0.3, seed=args.seed)
+        model, scale=args.perturb, com_shift=0.03, rot_scale=0.3, seed=args.seed,
+        ellipsoids=dyn.get_bounding_ellipsoids()
+    )
 
     # ---- 2. 加载场景 XML，写入真值惯性，一致性校验 ----
     mj_model = mujoco.MjModel.from_xml_path(LEG_XML)
@@ -353,8 +407,10 @@ def main():
     mujoco.mj_setConst(mj_model, mj_data)  # 惯性改了，重算派生常量
     err = rnea_cross_check(mj_model, model, inertias)
     print(f"[2/3] 场景 {os.path.relpath(LEG_XML, ROOT)} 已加载并写入真值惯性")
-    print(f"       XML/URDF 运动学一致性校验通过；逆动力学交叉验证 "
-          f"max|mj_inverse - rnea| = {err:.3e}")
+    print(
+        f"       XML/URDF 运动学一致性校验通过；逆动力学交叉验证 "
+        f"max|mj_inverse - rnea| = {err:.3e}"
+    )
 
     ref = make_reference(dyn.nv, args.seed)
     I_eff = np.diag(pin.crba(model, dyn.rdata, Q_CENTER)).copy()
@@ -364,27 +420,45 @@ def main():
     # ---- viewer 模式：只看动作，不写文件 ----
     if args.view:
         from mujoco import viewer as mj_viewer
+
         print("[view] 打开 MuJoCo 原生 viewer（mesh 渲染），关窗即停")
         with mj_viewer.launch_passive(mj_model, mj_data) as v:
             v.cam.distance, v.cam.elevation, v.cam.azimuth = 1.25, -14, -35
             v.cam.lookat[:] = [0.0, 0.02, -0.22]
-            simulate(mj_model, mj_data, ref, args.duration, args.rate,
-                     args.dt_sim, Kp, Kd, viewer=v)
+            simulate(
+                mj_model,
+                mj_data,
+                ref,
+                args.duration,
+                args.rate,
+                args.dt_sim,
+                Kp,
+                Kd,
+                viewer=v,
+            )
         return 0
 
     # ---- 3. 仿真采数并落盘（与真机数据同格式：行=维度，列=时间，tab 分隔） ----
     print(f"[3/3] 仿真 {args.duration}s @ {args.rate}Hz (dt_sim={args.dt_sim})")
     t0 = time.time()
-    Q, V, A, T = simulate(mj_model, mj_data, ref, args.duration, args.rate,
-                          args.dt_sim, Kp, Kd)
+    Q, V, A, T = simulate(
+        mj_model, mj_data, ref, args.duration, args.rate, args.dt_sim, Kp, Kd
+    )
     print(f"       {Q.shape[1]} 个采样点，用时 {time.time()-t0:.1f}s")
-    print(f"       |dq|max={np.abs(V).max():.2f} rad/s  |ddq|max={np.abs(A).max():.1f}"
-          f" rad/s^2  |tau|max={np.abs(T).max():.2f} N*m")
+    print(
+        f"       |dq|max={np.abs(V).max():.2f} rad/s  |ddq|max={np.abs(A).max():.1f}"
+        f" rad/s^2  |tau|max={np.abs(T).max():.2f} N*m"
+    )
 
     os.makedirs(data_dir, exist_ok=True)
     # %.18e 保证 double 无损往返，辨识端才能复现 1e-16 级的自洽性
-    for suffix, arr in (("robot_q", Q), ("robot_dq", V), ("robot_ddq", A),
-                        ("robot_tau", T), ("phi_true", phi_true)):
+    for suffix, arr in (
+        ("robot_q", Q),
+        ("robot_dq", V),
+        ("robot_ddq", A),
+        ("robot_tau", T),
+        ("phi_true", phi_true),
+    ):
         path = os.path.join(data_dir, f"{args.name}_{suffix}.dat")
         np.savetxt(path, arr, delimiter="\t", fmt="%.18e")
         print(f"       写出 {os.path.relpath(path, ROOT)}")

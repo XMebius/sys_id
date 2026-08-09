@@ -1,3 +1,4 @@
+import os
 import yaml
 import trimesh
 import numpy as np
@@ -46,6 +47,11 @@ class RigidBodyDynamics(ABC):
         robot_config = config.get('robot', {})
         self.robot_name = robot_config.get('name')
         self.robot_mass = robot_config.get('mass')
+        # Safety margin applied to the bounding-ellipsoid semi-axes. CAD inertias
+        # are often slightly too large to be density-realizable inside the exact
+        # visual-geometry bounding box (measured on both spot and dobot URDFs), in
+        # which case tr(J Q) >= 0 would exclude even the nominal parameters.
+        self.ellipsoid_scale = robot_config.get('bounding_ellipsoid_scale', 1.0)
 
         # List of link names
         self.link_names = robot_config.get('link_names', [])
@@ -208,14 +214,24 @@ class RigidBodyDynamics(ABC):
                         semi_axes = [radius, radius, radius]
                         center = visual.origin.xyz if visual.origin else [0, 0, 0]
                     elif isinstance(geometry, Mesh):
+                        # Prefer the legacy <mesh_dir>/<link_name>.obj convention
+                        # (spot). Fall back to the file the URDF actually
+                        # references, resolved inside mesh_dir by basename --
+                        # covers packages that share one mesh between several
+                        # links (e.g. dobot's hip.STL used by all four hips).
                         mesh_path = self.mesh_dir + "/" +  link.name + ".obj"
+                        if not os.path.exists(mesh_path):
+                            mesh_path = os.path.join(
+                                self.mesh_dir, os.path.basename(geometry.filename))
                         mesh = trimesh.load_mesh(mesh_path)
                         semi_axes = mesh.bounding_box.extents / 2
                         origin =  visual.origin.xyz
                         center =  mesh.bounding_box.centroid + origin
                     else:
                         raise ValueError(f"Unsupported geometry type for link {link.name}")
-                    self.bounding_ellipsoids.append({'semi_axes': semi_axes, 'center': center})
+                    self.bounding_ellipsoids.append({
+                        'semi_axes': np.asarray(semi_axes, dtype=float) * self.ellipsoid_scale,
+                        'center': np.asarray(center, dtype=float)})
 
     @abstractmethod
     def _contact_block_dim(self) -> int:

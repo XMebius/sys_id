@@ -33,6 +33,7 @@ from scipy.signal import savgol_filter
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
 
+from src.solver.lmi_solver import LMISolver
 from src.solver.nls_solver import NonlinearLeastSquares
 from src.dynamics.fixed_base_dynamics import FixedBaseDynamics
 from utils.plot_class import PlotClass
@@ -105,16 +106,15 @@ def get_robot_paths(root, robot):
     """
     robots = {
         # Front-left leg of the Dobot quadruped, extracted verbatim from
-        # dobot_quad_ros.urdf and bolted to a fixed base. mesh_dir is None
-        # because the shared STL meshes do not follow the mesh_dir/<link>.obj
-        # convention the bounding-ellipsoid code expects -- so use --solver nls
-        # for now; the LMI solver needs the ellipsoids to be derived from the
-        # URDF collision primitives first.
+        # dobot_quad_ros.urdf and bolted to a fixed base. The LMI bounding
+        # ellipsoids come from the STL bounding boxes in mesh_dir, inflated by
+        # bounding_ellipsoid_scale in the config (the hip's CAD inertia is not
+        # density-realizable inside the exact hip.STL box).
         "dobot_leg": {
             "description_dir": os.path.join(root, "files", "dobot_quad_v2"),
             "urdf": os.path.join(root, "files", "dobot_quad_v2", "urdf", "dobot_leg.urdf"),
             "config": os.path.join(root, "files", "dobot_quad_v2", "dobot_leg_config.yaml"),
-            "mesh_dir": None,
+            "mesh_dir": os.path.join(root, "files", "dobot_quad_v2", "meshes"),
         },
     }
 
@@ -138,6 +138,54 @@ def print_identifiable_rank(Y):
     rank = int((s > s[0] * 1e-9).sum())
     print(f"\nRegressor Y{Y.shape}: identifiable rank {rank}/{Y.shape[1]}, "
           f"subspace condition number {s[0]/s[rank-1]:.1f}")
+
+def solve_lmi(q, dq, ddq, tau, leg_dyn, phi_true, plot):
+    num_of_links = leg_dyn.get_num_links()
+    phi_nominal = leg_dyn.get_phi_nominal()
+    bounding_ellipsoids = leg_dyn.get_bounding_ellipsoids()
+
+    # Total mass enters the LMI as a HARD equality constraint, so it must be the
+    # mass of the actual (perturbed) leg, not the nominal one -- on a real test
+    # stand you get this number by putting the leg on a scale. For simulated
+    # data the generator's ground truth provides the same number. This is a
+    # measurement, not ground-truth leakage: a scale cannot tell you any of the
+    # 30 per-link parameters.
+    if phi_true is not None:
+        total_mass = float(np.sum(phi_true[0::10]))
+    else:
+        total_mass = leg_dyn.get_robot_mass()
+
+    # Compute the regressor matrix Y and the torque vector Tau for all time steps.
+    # No friction regressors yet (same as solve_nls).
+    Y, Torque = get_y_tau(q, dq, ddq, tau, leg_dyn)
+    Y = np.vstack(Y)
+    Torque = np.hstack(Torque)
+    print_identifiable_rank(Y)
+
+    solver = LMISolver(
+        Y, Torque, num_of_links, phi_nominal, total_mass, bounding_ellipsoids
+    )
+    phi_identified, _, _ = solver.solve_fully_consistent(lambda_reg=1e-4, tol=1e-8, max_iters=1000)
+
+    # Reporting: a priori vs identified, exactly as in run_identification.py
+    leg_dyn.print_inertial_params(phi_nominal, phi_identified)
+    leg_dyn.print_tau_prediction_rmse(q, dq, ddq, tau, phi_nominal, "Nominal")
+    leg_dyn.print_tau_prediction_rmse(q, dq, ddq, tau, phi_identified, "Identified")
+
+    if phi_true is not None:
+        print("\n" + "=" * 71)
+        print("Ground truth comparison (simulated data): true vs identified")
+        print("=" * 71)
+        leg_dyn.print_inertial_params(phi_true, phi_identified)
+        leg_dyn.print_tau_prediction_rmse(q, dq, ddq, tau, phi_true, "Ground-truth")
+
+    if plot:
+        plotter = PlotClass(phi_nominal)
+        plotter.plot_mass(phi_identified, "Mass Comparison")
+        plotter.plot_inertia(phi_identified, "Inertia Comparison")
+        plt.show()
+
+    return phi_identified
 
 def solve_nls(q, dq, ddq, tau, leg_dyn, phi_true, plot):
     num_of_links = leg_dyn.get_num_links()
@@ -185,8 +233,8 @@ def solve_nls(q, dq, ddq, tau, leg_dyn, phi_true, plot):
 def parse_args():
     p = argparse.ArgumentParser(description="Single-leg offline inertial parameter identification")
     p.add_argument("--robot", type=str, default="dobot_leg", help="Robot name (e.g., dobot_leg)")
-    p.add_argument("--solver", type=str, default="nls", choices=["nls"],
-                   help="Solver backend: nls (log-Cholesky)")
+    p.add_argument("--solver", type=str, default="nls", choices=["nls", "lmi"],
+                   help="Solver backend: nls (log-Cholesky) or lmi (SDP)")
     p.add_argument("--filter", type=str, default="none",
                    choices=["none", "butterworth", "savitzky"],
                    help="Pre-filter for dq/ddq/tau (use none for clean simulated data)")
@@ -216,7 +264,9 @@ def main():
     leg_dyn = FixedBaseDynamics(robot_paths["urdf"], robot_paths["config"], mesh_dir)
 
     # Step 4: Solve for inertial parameters using the selected solver
-    if args.solver == "nls":
+    if args.solver == "lmi":
+        solve_lmi(q, dq, ddq, tau, leg_dyn, phi_true, not args.no_plot)
+    elif args.solver == "nls":
         solve_nls(q, dq, ddq, tau, leg_dyn, phi_true, not args.no_plot)
     else:
         raise ValueError(f"Unknown solver '{args.solver}'")
