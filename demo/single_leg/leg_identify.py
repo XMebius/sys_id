@@ -1,224 +1,225 @@
 """
-单腿辨识 —— 辨识端（结构对齐 demo/run_identification.py）
-==========================================================
+Single-leg (3-DoF, fixed-base) inertial parameter identification.
 
-与官方 demo 相同的角色和流程，只是机器人从整机换成固定基单腿：
+Same role and structure as demo/run_identification.py, only the robot is a
+fixed-base leg instead of a floating-base quadruped:
 
-    load_data(data/*.dat) -> 建回归器 get_y_tau -> solver -> 打印结果
+    load_data(data/*.dat) -> get_y_tau -> solver -> print results
 
-数据从哪来本脚本不关心：现在由 demo/single_leg/leg_data_gen.py（MuJoCo 虚拟机器人）生成，
-将来换成真机录的数据，本脚本零改动。与 demo 的差异只有两处，都源于固定基无接触：
-  - 不需要零空间投影（P 恒等于 I），也不需要 S^T（S = I）；
-  - 若 data/<name>_phi_true.dat 存在（仿真数据才有），额外对真值打分。
+Where the data comes from is not this script's concern. Right now it is
+produced by demo/single_leg/leg_data_gen.py (a MuJoCo stand-in for the real
+robot); once the leg is on a real test stand, only that script is replaced and
+this one stays as is.
 
-用法
-----
-    python demo/single_leg/leg_data_gen.py            # 先生成数据（或将来：真机录数据）
-    python demo/single_leg/leg_identify.py            # 再辨识
-    python demo/single_leg/leg_identify.py --filter butterworth   # 带低通滤波（脏数据时用）
+Two differences from run_identification.py, both because a fixed base has no
+contacts:
+  - no null-space projection (P is the identity) and no S^T (S is the identity),
+    so get_y_tau just stacks the regressors;
+  - if data/<name>_phi_true.dat exists (simulated data only), the identified
+    parameters are additionally compared against that ground truth.
+
+Usage:
+    python demo/single_leg/leg_data_gen.py     # generate data first
+    python demo/single_leg/leg_identify.py
+    python demo/single_leg/leg_identify.py --filter butterworth --no-plot
 """
 
 import os
 import sys
 import argparse
-
 import numpy as np
 import scipy.signal as signal
 from scipy.signal import savgol_filter
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
 
-from src.dynamics.fixed_base_dynamics import FixedBaseDynamics  # noqa: E402
-from src.solver.nls_solver import NonlinearLeastSquares  # noqa: E402
+from src.solver.nls_solver import NonlinearLeastSquares
+from src.dynamics.fixed_base_dynamics import FixedBaseDynamics
+from utils.plot_class import PlotClass
+import matplotlib.pyplot as plt
 
 
-def setup_console():
-    """Windows 控制台默认是 GBK，中文/符号会报 UnicodeEncodeError，这里强制 UTF-8。"""
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
-        except Exception:
-            pass
-
-
-setup_console()
-
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-URDF = os.path.join(ROOT, "files", "dobot_quad_v2", "urdf", "dobot_leg.urdf")
-CONFIG = os.path.join(ROOT, "files", "dobot_quad_v2", "dobot_leg_config.yaml")
-
-# phi 的 Pinocchio 顺序（toDynamicParameters）：
-#   m: 质量 (kg)
-#   h = m * c: 一阶矩 (kg*m)，c 是质心在关节系下的位置
-#   I**: 绕**关节原点**的惯量张量分量 (kg*m^2)，注意不是绕质心！
-#       与 URDF 里的 <inertia>（绕质心）差一个平行轴项
-PHI_LABELS = ["m", "h_x", "h_y", "h_z", "I_xx", "I_xy", "I_yy", "I_xz", "I_yz", "I_zz"]
-
-
-def load_data(path, name, filter_type):
-    """
-    与 demo/run_identification.py 的 load_data 同构。差异：
-      - 无 contact 文件（固定基无接触）；
-      - 用 float64 读（demo 用 float32 够真机噪声用；这里要保住仿真数据的
-        机器精度自洽性，否则 1e-16 级的验证链会被读取精度截断）。
-    """
+def load_data(path, robot_name, filter_type):
     path = os.path.abspath(path) + os.sep
-    q = np.loadtxt(path + name + "_robot_q.dat", delimiter="\t")
-    dq = np.loadtxt(path + name + "_robot_dq.dat", delimiter="\t")
-    ddq = np.loadtxt(path + name + "_robot_ddq.dat", delimiter="\t")
-    tau = np.loadtxt(path + name + "_robot_tau.dat", delimiter="\t")
+
+    # No contact file: a fixed-base leg swinging in the air has no contacts.
+    # Read as float64 rather than the float32 used for real-robot logs -- the
+    # simulated data is self-consistent to machine precision and float32 would
+    # truncate that down to ~1e-7.
+    robot_q = np.loadtxt(path + robot_name + "_robot_q.dat", delimiter="\t")
+    robot_dq = np.loadtxt(path + robot_name + "_robot_dq.dat", delimiter="\t")
+    robot_ddq = np.loadtxt(path + robot_name + "_robot_ddq.dat", delimiter="\t")
+    robot_tau = np.loadtxt(path + robot_name + "_robot_tau.dat", delimiter="\t")
 
     if filter_type == "butterworth":
-        b, a = signal.butter(5, 0.15, btype="low", analog=False)
-        dq = signal.filtfilt(b, a, dq, axis=1)
-        ddq = signal.filtfilt(b, a, ddq, axis=1)
-        tau = signal.filtfilt(b, a, tau, axis=1)
+        order = 5
+        cutoff_freq = 0.15  # normalized (Nyquist=1.0)
+        b, a = signal.butter(order, cutoff_freq, btype="low", analog=False)
+        robot_dq = signal.filtfilt(b, a, robot_dq, axis=1)
+        robot_ddq = signal.filtfilt(b, a, robot_ddq, axis=1)
+        robot_tau = signal.filtfilt(b, a, robot_tau, axis=1)
+
     elif filter_type == "savitzky":
-        dq = savgol_filter(dq, 11, 5)
-        ddq = savgol_filter(ddq, 11, 5)
-        tau = savgol_filter(tau, 11, 5)
-    elif filter_type != "none":
-        raise ValueError(f"Unknown filter_type='{filter_type}'")
+        polyorder = 5
+        window_length = 11  # must be odd and > polyorder
+        robot_dq = savgol_filter(robot_dq, window_length, polyorder)
+        robot_ddq = savgol_filter(robot_ddq, window_length, polyorder)
+        robot_tau = savgol_filter(robot_tau, window_length, polyorder)
 
-    phi_true_path = path + name + "_phi_true.dat"
-    phi_true = np.loadtxt(phi_true_path) if os.path.exists(phi_true_path) else None
-    return q, dq, ddq, tau, phi_true
-
-
-def get_y_tau(q, dq, ddq, torque, dyn):
-    """
-    与 demo 的 get_y_tau 同构。固定基无接触 => 零空间投影 P = I、S = I，
-    直接堆叠即可（demo 里的 P @ y 与 P @ S.T @ tau 在这里都是恒等操作）。
-    """
-    Y, Tau = [], []
-    for i in range(q.shape[1]):
-        dyn.update_fk(q[:, i], dq[:, i], ddq[:, i])
-        # get_regressor_matrix 返回的是内部缓冲区，必须 copy
-        Y.append(dyn.get_regressor_matrix(q[:, i], dq[:, i], ddq[:, i]).copy())
-        Tau.append(torque[:, i])
-    return np.vstack(Y), np.hstack(Tau)
-
-
-def identifiable_basis(Y, rtol=1e-9):
-    """
-    回归矩阵 Y 的行空间正交基 V_r（"可辨识子空间"），以及数值秩 r。
-
-    对固定基串联链，10*L 个惯性参数里只有一部分组合（"基参数"）会影响关节力矩，
-    其余方向落在 Y 的零空间里 —— 它们对 tau 的贡献严格为 0，数据里根本没有关于
-    它们的信息。单腿实测：30 个参数只有 17 个可辨识方向。
-
-    因此**不能**拿 ||phi_hat - phi_true|| 打分：不可辨识方向上求解器怎么漂都无所谓，
-    那部分误差只反映正则化把参数拉到了哪里，不反映辨识质量。
-    """
-    _, s, Vt = np.linalg.svd(Y, full_matrices=False)
-    r = int((s > s[0] * rtol).sum())
-    return Vt[:r].T, r, s
-
-
-def print_phi_table(names, columns, frac_idf=None):
-    """
-    按 phi 序列逐参数打印若干列（如 nominal / true / identified）。
-    columns: [(列名, phi 向量), ...]；frac_idf: 每个参数落在可辨识子空间的比例(0~1)。
-    """
-    heads = "".join(f"{h:>13}" for h, _ in columns)
-    tail = f"{'|idf-true|':>13}{'可辨识度':>9}" if frac_idf is not None else ""
-    print(f"{'link':<12}{'param':<6}{heads}{tail}")
-    for i, nm in enumerate(names):
-        short = nm.replace("link_front_left_", "")
-        for j, lbl in enumerate(PHI_LABELS):
-            k = 10 * i + j
-            row = "".join(f"{p[k]:13.6f}" for _, p in columns)
-            if frac_idf is not None:
-                err = abs(columns[-1][1][k] - dict(columns)["true"][k])
-                row += f"{err:13.2e}{frac_idf[k]:9.2f}"
-            print(f"{short if j == 0 else '':<12}{lbl:<6}{row}")
-        print()
-
-
-def report(dyn, phi_nom, phi_true, phi_hat, Y, tau, label):
-    """打分。phi_true 只在这里出现——它从未进入求解；真机数据没有它，只打印 RMSE。"""
-    names = dyn.link_names
-    print(f"\n{'='*92}\n结果：{label}\n{'='*92}")
-
-    if phi_true is not None:
-        Vr, r, sv = identifiable_basis(Y)
-        # 每个参数轴落在可辨识子空间的比例：1=完全可辨识，0=完全不可辨识。
-        # 可辨识度低的参数 |idf-true| 大是正常的（数据没信息，参数被正则化按在
-        # 先验附近），不是算法错误。
-        frac_idf = (Vr**2).sum(axis=1)
-        print_phi_table(
-            names,
-            [("nominal", phi_nom), ("true", phi_true), ("identified", phi_hat)],
-            frac_idf=frac_idf)
-        print(f"可辨识子空间：秩 {r} / {phi_nom.size}   "
-              f"(sigma_{r-1}={sv[r-1]:.3e}, sigma_{r}={sv[r]:.3e})")
-        d_nom, d_hat = phi_nom - phi_true, phi_hat - phi_true
-        print(f"{'':<14}{'总误差':>12}{'可辨识分量':>14}{'不可辨识分量':>16}")
-        for nm, d in (("nominal", d_nom), ("identified", d_hat)):
-            di = Vr.T @ d
-            print(f"  {nm:<12}{np.linalg.norm(d):12.6f}{np.linalg.norm(di):14.6f}"
-                  f"{np.linalg.norm(d - Vr @ di):16.6f}")
-        ratio = np.linalg.norm(Vr.T @ d_hat) / np.linalg.norm(Vr.T @ d_nom)
-        print(f"  => 可辨识方向上的误差降低到 {100*ratio:.2f}%   <- 衡量辨识质量的指标")
+    elif filter_type == "none":
+        pass
     else:
-        print_phi_table(names, [("nominal", phi_nom), ("identified", phi_hat)])
-        print("（无 phi_true 文件——真机数据模式，只看力矩预测 RMSE）")
+        raise ValueError(f"Unknown filter_type='{filter_type}'. Use: none | butterworth | savitzky")
 
-    print()
-    cols = [("nominal", phi_nom), ("identified", phi_hat)]
+    # Ground truth, written by leg_data_gen.py. Absent for real-robot data.
+    phi_true_path = path + robot_name + "_phi_true.dat"
+    phi_true = np.loadtxt(phi_true_path) if os.path.exists(phi_true_path) else None
+
+    return robot_q, robot_dq, robot_ddq, robot_tau, phi_true
+
+def get_y_tau(q, dq, ddq, torque, leg_dyn):
+    # Compute the regressor matrix Y and the torque vector Tau for each time step and stack them.
+    Y = []
+    Tau = []
+    for i in range(q.shape[1]):
+        # Make sure to update the kinematics in the dynamics model at each time step
+        leg_dyn.update_fk(q[:, i], dq[:, i], ddq[:, i])
+        y = leg_dyn.get_regressor_matrix(q[:, i], dq[:, i], ddq[:, i])
+        # No contact constraints on a fixed base, so the null-space projection
+        # of run_identification.py is skipped here (P would be the identity),
+        # and S^T is the identity as well. get_regressor_matrix returns an
+        # internal buffer, so the copy is required before stacking.
+        Y.append(y.copy())
+        Tau.append(torque[:, i])
+    return Y, Tau
+
+def repo_root_from_this_file():
+    # demo/single_leg/leg_identify.py -> repo root is two levels up from demo/single_leg/
+    dir_path = os.path.dirname(os.path.realpath(__file__))   # .../demo/single_leg
+    return os.path.dirname(os.path.dirname(dir_path))        # repo root
+
+def get_robot_paths(root, robot):
+    """
+    Central place to map robot name -> urdf/config/description folder.
+    Extend this dict as you add more legs.
+    """
+    robots = {
+        # Front-left leg of the Dobot quadruped, extracted verbatim from
+        # dobot_quad_ros.urdf and bolted to a fixed base. mesh_dir is None
+        # because the shared STL meshes do not follow the mesh_dir/<link>.obj
+        # convention the bounding-ellipsoid code expects -- so use --solver nls
+        # for now; the LMI solver needs the ellipsoids to be derived from the
+        # URDF collision primitives first.
+        "dobot_leg": {
+            "description_dir": os.path.join(root, "files", "dobot_quad_v2"),
+            "urdf": os.path.join(root, "files", "dobot_quad_v2", "urdf", "dobot_leg.urdf"),
+            "config": os.path.join(root, "files", "dobot_quad_v2", "dobot_leg_config.yaml"),
+            "mesh_dir": None,
+        },
+    }
+
+    if robot not in robots:
+        raise ValueError(f"Unknown robot='{robot}'. Available: {list(robots.keys())}")
+    return robots[robot]
+
+def print_identifiable_rank(Y):
+    """
+    A fixed-base serial chain is structurally rank deficient: only some
+    combinations of the 10*L inertial parameters ("base parameters") affect the
+    joint torques, the rest lie in the null space of Y and carry no information
+    at all. For this 3-DoF leg the rank is 17 out of 30 -- link masses in
+    particular are nearly unidentifiable, so do not read a large change in an
+    individual mass as an identification failure.
+
+    cond(Y) is therefore always inf and worthless; what matters is the condition
+    number *inside* the identifiable subspace, which measures excitation quality.
+    """
+    s = np.linalg.svd(Y, compute_uv=False)
+    rank = int((s > s[0] * 1e-9).sum())
+    print(f"\nRegressor Y{Y.shape}: identifiable rank {rank}/{Y.shape[1]}, "
+          f"subspace condition number {s[0]/s[rank-1]:.1f}")
+
+def solve_nls(q, dq, ddq, tau, leg_dyn, phi_true, plot):
+    num_of_links = leg_dyn.get_num_links()
+    phi_nominal = leg_dyn.get_phi_nominal()
+
+    # Compute the regressor matrix Y and the torque vector Tau for all time steps.
+    # No friction regressors yet: the simulated data has no joint damping or
+    # Coulomb friction. They get identified alongside phi (as in eq. 24-25 of the
+    # LMI paper) once friction is added to the data generator.
+    Y, Torque = get_y_tau(q, dq, ddq, tau, leg_dyn)
+
+    # Convert the stacked lists into numpy matrices for the solver
+    Y = np.vstack(Y)
+    Torque = np.hstack(Torque)
+    print_identifiable_rank(Y)
+
+    solver = NonlinearLeastSquares(
+        Y, Torque, num_of_links, phi_nominal
+    )
+    phi_identified, _, _ = solver.solve_gn_exp(lambda_reg=1e-6, max_iters=500, tol=1e-10)
+
+    # Reporting: a priori vs identified, exactly as in run_identification.py
+    leg_dyn.print_inertial_params(phi_nominal, phi_identified)
+    leg_dyn.print_tau_prediction_rmse(q, dq, ddq, tau, phi_nominal, "Nominal")
+    leg_dyn.print_tau_prediction_rmse(q, dq, ddq, tau, phi_identified, "Identified")
+
+    # Simulated data only: score against the ground truth the generator used.
+    # Passing phi_true as the "a priori" column makes the error % column read as
+    # the identification error. phi_true never enters the solver.
     if phi_true is not None:
-        cols.append(("true", phi_true))
-    for nm, p in cols:
-        res = Y @ p - tau
-        print(f"    力矩预测 RMSE [{nm:>10}] = {np.sqrt(np.mean(res**2)):.6e} N*m")
+        print("\n" + "=" * 71)
+        print("Ground truth comparison (simulated data): true vs identified")
+        print("=" * 71)
+        leg_dyn.print_inertial_params(phi_true, phi_identified)
+        leg_dyn.print_tau_prediction_rmse(q, dq, ddq, tau, phi_true, "Ground-truth")
 
+    if plot:
+        plotter = PlotClass(phi_nominal)
+        plotter.plot_mass(phi_identified, "Mass Comparison")
+        plotter.plot_inertia(phi_identified, "Inertia Comparison")
+        plt.show()
 
-def solve_nls(q, dq, ddq, tau, dyn, phi_true, lambda_reg):
-    """与 demo 的 solve_nls 同构：建回归器 -> NLS 求解 -> 报告。"""
-    phi_nom = dyn.get_phi_nominal().copy()
-    Y, Tau = get_y_tau(q, dq, ddq, tau, dyn)
-
-    # 不打印 cond(Y)：固定基串联链的 Y 结构性秩亏，cond 恒为 inf 没有信息量。
-    # 有意义的是可辨识子空间内部的条件数，它衡量激励轨迹的质量（越小越好）。
-    _, r, sv = identifiable_basis(Y)
-    print(f"回归矩阵 Y{Y.shape}   可辨识秩 {r}/{phi_nom.size}   "
-          f"子空间条件数 {sv[0]/sv[r-1]:.1f}")
-
-    solver = NonlinearLeastSquares(Y, Tau, dyn.get_num_links(), phi_nom)
-    phi_hat, _, _ = solver.solve_gn_exp(lambda_reg=lambda_reg, max_iters=500,
-                                        tol=1e-10, verbose=1)
-
-    report(dyn, phi_nom, phi_true, phi_hat, Y, Tau, "NLS (log-Cholesky)")
-    return phi_hat
-
+    return phi_identified
 
 def parse_args():
-    p = argparse.ArgumentParser(description="单腿 3DoF 固定基惯性参数辨识")
-    p.add_argument("--name", type=str, default="dobot_leg",
-                   help="数据集名（data/<name>_robot_*.dat）")
+    p = argparse.ArgumentParser(description="Single-leg offline inertial parameter identification")
+    p.add_argument("--robot", type=str, default="dobot_leg", help="Robot name (e.g., dobot_leg)")
+    p.add_argument("--solver", type=str, default="nls", choices=["nls"],
+                   help="Solver backend: nls (log-Cholesky)")
     p.add_argument("--filter", type=str, default="none",
                    choices=["none", "butterworth", "savitzky"],
-                   help="dq/ddq/tau 预滤波（干净仿真数据用 none）")
-    p.add_argument("--lambda-reg", type=float, default=1e-6, help="NLS 正则化权重")
+                   help="Pre-filter for dq/ddq/tau (use none for clean simulated data)")
     p.add_argument("--data_dir", type=str, default=None,
-                   help="数据目录（默认 <repo_root>/data）")
+                   help="Path to data directory (defaults to <repo_root>/data)")
+    p.add_argument("--no-plot", action="store_true", help="Skip the comparison plots")
     return p.parse_args()
 
-
 def main():
+    # Step 1: Parse arguments and set up paths
     args = parse_args()
-    data_dir = args.data_dir or os.path.join(ROOT, "data")
+    root = repo_root_from_this_file()
 
-    # 数据流：dobot_leg.urdf --Pinocchio--> rmodel.inertias
-    #   --RigidBodyDynamics._compute_phi_nom_pin--> toDynamicParameters() -> phi_nom
-    q, dq, ddq, tau, phi_true = load_data(data_dir, args.name, args.filter)
-    dyn = FixedBaseDynamics(URDF, CONFIG)
+    data_dir = args.data_dir or os.path.join(root, "data")
+    robot_paths = get_robot_paths(root, args.robot)
 
-    print(f"数据 {args.name}: {q.shape[1]} 帧   模型: {dyn.num_links} link / "
-          f"{dyn.nv} DoF   先验: {os.path.relpath(URDF, ROOT)}")
-    print_phi_table(dyn.link_names, [("phi_nom", dyn.get_phi_nominal())])
+    # You only need to provide the mesh_dir if you want to use the LMI solver.
+    # For the NLS solver, you can set mesh_dir=None.
+    mesh_dir = robot_paths["mesh_dir"] if args.solver == "lmi" else None
 
-    solve_nls(q, dq, ddq, tau, dyn, phi_true, args.lambda_reg)
+    # Step 2: Load and optionally filter data.
+    # phi_true is None for real-robot data; it is only used for scoring.
+    q, dq, ddq, tau, phi_true = load_data(data_dir, args.robot, args.filter)
+
+    # Step 3: Build dynamics model of the leg.
+    # This is needed to compute the regressor matrix.
+    leg_dyn = FixedBaseDynamics(robot_paths["urdf"], robot_paths["config"], mesh_dir)
+
+    # Step 4: Solve for inertial parameters using the selected solver
+    if args.solver == "nls":
+        solve_nls(q, dq, ddq, tau, leg_dyn, phi_true, not args.no_plot)
+    else:
+        raise ValueError(f"Unknown solver '{args.solver}'")
 
 
 if __name__ == "__main__":
