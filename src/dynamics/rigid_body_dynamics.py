@@ -542,8 +542,9 @@ class RigidBodyDynamics(ABC):
         idx=0
         for link in robot.links:
             if link.name in self.link_names:
-                # Extract the inertial parameters of the link
-                mass, h_x, h_y, h_z, I_xx, I_xy, I_xz, I_yy, I_yz, I_zz = phi_ident[idx: idx+10]
+                # Extract the inertial parameters of the link.
+                # Pinocchio order: [m, hx, hy, hz, Ixx, Ixy, Iyy, Ixz, Iyz, Izz]
+                mass, h_x, h_y, h_z, I_xx, I_xy, I_yy, I_xz, I_yz, I_zz = phi_ident[idx: idx+10]
                 com = np.array([h_x, h_y, h_z])/mass
                 I_bar = np.array([[I_xx, I_xy, I_xz],
                                   [I_xy, I_yy, I_yz],
@@ -752,10 +753,11 @@ class RigidBodyDynamics(ABC):
             self._print_table("c_x (m)", com_prior[0], com_ident[0])
             self._print_table("c_y (m)", com_prior[1], com_ident[1])
             self._print_table("c_z (m)", com_prior[2], com_ident[2])
+            # Pinocchio component order: [Ixx, Ixy, Iyy, Ixz, Iyz, Izz]
             self._print_table("I_xx (kg.m^2)", inertia_prior[0], inertia_ident[0])
             self._print_table("I_xy (kg.m^2)", inertia_prior[1], inertia_ident[1])
-            self._print_table("I_xz (kg.m^2)", inertia_prior[2], inertia_ident[2])
-            self._print_table("I_yy (kg.m^2)", inertia_prior[3], inertia_ident[3])
+            self._print_table("I_yy (kg.m^2)", inertia_prior[2], inertia_ident[2])
+            self._print_table("I_xz (kg.m^2)", inertia_prior[3], inertia_ident[3])
             self._print_table("I_yz (kg.m^2)", inertia_prior[4], inertia_ident[4])
             self._print_table("I_zz (kg.m^2)", inertia_prior[5], inertia_ident[5])
             
