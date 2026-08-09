@@ -111,7 +111,62 @@ class LMISolver():
         min_eigenvalue = np.min(np.linalg.eigvals(M))
         assert min_eigenvalue > 0, f"Matrix is not positive definite. Minimum eigenvalue: {min_eigenvalue}"
         return M
-    
+
+    def _solver_options(self, solver: str, tol: float, max_iters: int) -> dict:
+        """
+        Per-solver options. MOSEK is commercial (academic licence required); CLARABEL and
+        SCS ship with CVXPY, are free, and both support the PSD cone this problem needs.
+        """
+        solver = solver.upper()
+        if solver == "MOSEK":
+            return dict(
+                solver=cp.MOSEK,
+                mosek_params={
+                    'MSK_IPAR_INTPNT_SOLVE_FORM': 'MSK_SOLVE_PRIMAL',
+                    'MSK_DPAR_INTPNT_TOL_REL_GAP': tol,
+                    'MSK_DPAR_OPTIMIZER_MAX_TIME':  100.0,
+                    'MSK_IPAR_INTPNT_MAX_ITERATIONS': max_iters,
+                },
+                verbose=True,
+            )
+        if solver == "CLARABEL":
+            # Interior point, accuracy comparable to MOSEK on problems of this size
+            return dict(solver=cp.CLARABEL, tol_gap_rel=tol, max_iter=max_iters, verbose=True)
+        if solver == "SCS":
+            # First order splitting: cheap iterations, looser accuracy. Give it a floor on
+            # eps and a generous iteration budget so it is not cut off prematurely.
+            return dict(solver=cp.SCS, eps_abs=max(tol, 1e-8), eps_rel=max(tol, 1e-8),
+                        max_iters=max(max_iters, 20000), verbose=True)
+        raise ValueError(f"Unknown solver '{solver}'. Use one of: MOSEK | CLARABEL | SCS.")
+
+    def _compressed_ls_residual(self, x: cp.Expression, A: np.ndarray):
+        """
+        Rewrite ||A x - tau||^2 as ||R x - z||^2 + const, with R only (rank x n).
+
+        The stacked regressor has one row per (sample, dof), so A is O(1e5) x O(1e2) here.
+        Feeding that straight into cp.sum_squares builds a second order cone of the same
+        height, which MOSEK copes with but the free solvers do not. Since the Gram matrix
+        G = A^T A is only n x n, factor it once and hand the solver the small equivalent.
+
+        A^T A is rank deficient whenever parameters are unidentifiable, so use the
+        eigendecomposition (not Cholesky) and drop the null directions. c = A^T tau always
+        lies in range(G), so z is exact on the retained subspace.
+        """
+        G = A.T @ A
+        c = A.T @ self._tau
+
+        w, V = np.linalg.eigh(G)
+        keep = w > max(w.max(), 0.0) * 1e-12
+        dropped = int((~keep).sum())
+        if dropped:
+            print(f"[LMISolver] Gram matrix rank {int(keep.sum())}/{G.shape[0]} "
+                  f"({dropped} unidentifiable direction(s) dropped from the LS term).")
+
+        sqrt_w = np.sqrt(w[keep])
+        R = sqrt_w[:, None] * V[:, keep].T   # (rank x n)
+        z = (V[:, keep].T @ c) / sqrt_w      # (rank,)
+        return cp.sum_squares(R @ x - z)
+
     # -------------------- API -------------------- #
     def solve_llsq_svd(self):        
         """
@@ -127,10 +182,16 @@ class LMISolver():
             lambda_reg:float = 1e-4,
             tol:float = 1e-10,
             max_iters:int=1000,
-            reg_type: str ="constant_pullback"
+            reg_type: str ="constant_pullback",
+            solver: str = "CLARABEL",
+            compress: bool = True
         ):
         """
         Solve constrained least squares problem as LMI. Ensuring physical fully-consistency.
+
+        solver:   MOSEK (commercial) | CLARABEL (free, interior point) | SCS (free, first order)
+        compress: fold the tall least squares term into its Gram factor first. Keep this on
+                  for the free solvers, they choke on the raw O(1e5)-row residual.
         """
         mass_sum = 0  # To accumulate the total mass
         regularization_term = 0
@@ -191,23 +252,25 @@ class LMISolver():
         if self._identify_fric:
             self._constraints.append(self._b_v >= 0)
             self._constraints.append(self._b_c >= 0)
-            error = self._Y @ self._phi + self._B_v @ self._b_v + self._B_c @ self._b_c - self._tau
+            x = cp.hstack([self._phi, self._b_v, self._b_c])
+            A = np.hstack([self._Y, self._B_v, self._B_c])
         else:
-            error = self._Y @ self._phi - self._tau
-        
-        self._objective = cp.Minimize( (1/2) * cp.sum_squares(error) / self._num_samples + lambda_reg * regularization_term)
+            x = self._phi
+            A = self._Y
+
+        if compress:
+            # Equal to ||A x - tau||^2 up to an additive constant, so the argmin is unchanged
+            # (the reported optimal value is offset by that constant).
+            sq_error = self._compressed_ls_residual(x, A)
+        else:
+            sq_error = cp.sum_squares(A @ x - self._tau)
+
+        self._objective = cp.Minimize( (1/2) * sq_error / self._num_samples + lambda_reg * regularization_term)
         self._problem = cp.Problem(self._objective, self._constraints)
-        
+
         # Ensure the problem is DCP compliant
         try:
-            self._problem.solve(solver=cp.MOSEK,
-                                mosek_params = {
-                                    'MSK_IPAR_INTPNT_SOLVE_FORM': 'MSK_SOLVE_PRIMAL',
-                                    'MSK_DPAR_INTPNT_TOL_REL_GAP': tol,
-                                    'MSK_DPAR_OPTIMIZER_MAX_TIME':  100.0,
-                                    'MSK_IPAR_INTPNT_MAX_ITERATIONS': max_iters,
-                                    },
-                                verbose=True)
+            self._problem.solve(**self._solver_options(solver, tol, max_iters))
         except Exception as e:
             print(e)
         
