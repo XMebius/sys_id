@@ -1,0 +1,29 @@
+robot:
+  name: "dobot_quad"
+  # Total mass = sum over the 13 links after Pinocchio merges fixed joints
+  # (feet included), computed by actually loading urdf/dobot_quad_ros.urdf.
+  # Replace with the scale-measured weight before running on hardware.
+  mass: 17.2352 # Kg
+  # Foot frame order must be fl, fr, rl, rr -- matches the row order of
+  # data/<name>_robot_contact.dat
+  end_effectors_frame_names:
+    - "link_front_left_foot"
+    - "link_front_right_foot"
+    - "link_rear_left_foot"
+    - "link_rear_right_foot"
+  # Link order must follow the Pinocchio kinematic tree (child links of
+  # joints 1..13 in rmodel.names)
+  link_names:
+    - "link_trunk"
+    - "link_front_left_hip"
+    - "link_front_left_thigh"
+    - "link_front_left_calf"
+    - "link_front_right_hip"
+    - "link_front_right_thigh"
+    - "link_front_right_calf"
+    - "link_rear_left_hip"
+    - "link_rear_left_thigh"
+    - "link_rear_left_calf"
+    - "link_rear_right_hip"
+    - "link_rear_right_thigh"
+    - "link_rear_right_calf"

@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<robot name="leg_dobot_quad" xmlns:xacro="http://www.ros.org/wiki/xacro">
+ <xacro:macro name="leg_dobot_quad" params="name hip_x hip_y x_sign y_sign" >
+ <xacro:property name="PI" value="3.1415926535897931"/>
+
+  <!-- sign string prefixes: avoid Python float reformatting, preserve E-notation -->
+  <xacro:if value="${x_sign == 1}">       <xacro:property name="sx" value=""/>   </xacro:if>
+  <xacro:if value="${x_sign == -1}">      <xacro:property name="sx" value="-"/>  </xacro:if>
+  <xacro:if value="${y_sign == 1}">       <xacro:property name="sy" value=""/>   </xacro:if>
+  <xacro:if value="${y_sign == -1}">      <xacro:property name="sy" value="-"/>  </xacro:if>
+  <xacro:if value="${x_sign*y_sign == 1}"> <xacro:property name="sxy" value=""/>  </xacro:if>
+  <xacro:if value="${x_sign*y_sign == -1}"><xacro:property name="sxy" value="-"/> </xacro:if>
+  <!-- negated signs: for "-base * sign" patterns -->
+  <xacro:if value="${x_sign == 1}">       <xacro:property name="nsx" value="-"/> </xacro:if>
+  <xacro:if value="${x_sign == -1}">      <xacro:property name="nsx" value=""/>  </xacro:if>
+  <xacro:if value="${y_sign == 1}">       <xacro:property name="nsy" value="-"/> </xacro:if>
+  <xacro:if value="${y_sign == -1}">      <xacro:property name="nsy" value=""/>  </xacro:if>
+
+ <xacro:if value="${(x_sign == 1)}">
+     <xacro:property name="roty" value="0"/>
+ </xacro:if>
+ <xacro:if value="${(x_sign == -1)}">
+     <xacro:property name="roty" value="${PI}"/>
+ </xacro:if>
+ <xacro:if value="${(y_sign == 1)}">
+     <xacro:property name="rotx" value="0"/>
+ </xacro:if>
+ <xacro:if value="${(y_sign == -1)}">
+     <xacro:property name="rotx" value="${PI}"/>
+ </xacro:if>
+
+ <link name="link_${name}_hip">
+   <inertial>
+     <origin
+       xyz="${nsx}0.02446 ${nsy}0.01759 0.0"
+       rpy="0 0 0"/>
+     <mass
+       value="0.08629"/>
+     <inertia
+       ixx="32.49745E-06"
+       ixy="${sxy}17.76601E-06"
+       ixz="${sx}0.00094E-06"
+       iyy="79.98423E-06"
+       iyz="${sy}0.00014E-06"
+       izz="75.89543E-06"/>
+   </inertial>
+   <visual>
+     <origin
+       xyz="0 0 0"
+       rpy="${rotx} ${roty} 0" />
+     <geometry>
+       <mesh
+         filename="package://dobot_quad_v2/meshes/hip.STL" scale="1 1 1"/>
+     </geometry>
+     <material name="">
+       <color
+         rgba="0.752941176470588 0.752941176470588 0.752941176470588 1"/>
+     </material>
+   </visual>
+   <collision>
+     <origin rpy="1.5708 0 0" xyz="0 ${sy}0.08 0" />
+     <geometry>
+       <cylinder length="0.04" radius="0.048" />
+     </geometry>
+   </collision>
+ </link>
+<joint name="joint_${name}_abad" type="revolute">
+  <origin xyz="${hip_x} ${hip_y} 0" rpy="0 0 0" />
+  <parent
+    link="link_trunk" />
+  <child
+    link="link_${name}_hip" />
+  <axis
+    xyz="1 0 0" />
+  <limit
+    lower="-0.6632"
+    upper="0.6632"
+    effort="23"
+    velocity="20"/>
+  </joint>
+  <link
+    name="link_${name}_thigh">
+    <inertial>
+    <origin
+      xyz="0.00144 ${nsy}0.04127 -0.02940"
+      rpy="0 0 0"/>
+    <mass
+      value="1.71551"/>
+    <inertia
+      ixx="10737.0842E-06"
+      ixy="${nsy}86.37171E-06"
+      ixz="216.87284E-06"
+      iyy="8548.74788E-06"
+      iyz="${sy}2131.25546E-06"
+      izz="3618.27220E-06"/>
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <xacro:if value="${(y_sign == 1)}">
+        <mesh filename="package://dobot_quad_v2/meshes/thigh_l.STL" scale="1 ${y_sign} 1" />
+        </xacro:if>
+        <xacro:if value="${(y_sign == -1)}">
+        <mesh filename="package://dobot_quad_v2/meshes/thigh_r.STL" scale="1 ${y_sign} 1" />
+        </xacro:if>
+      </geometry>
+      <material name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 1.5708 0" xyz="0.0 0.0 -0.1075" />
+      <geometry>
+        <box size="0.215 0.04 0.06" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="joint_${name}_thigh_pitch" type="revolute">
+    <origin xyz="0.0 ${sy}0.097 0.0" rpy="0 0 0" />
+    <parent
+      link="link_${name}_hip" />
+    <child
+      link="link_${name}_thigh" />
+    <axis
+      xyz="0 1 0" />
+      <xacro:if value="${(x_sign == 1)}">
+      <limit
+        lower="-2.618"
+        upper="2.618"
+        effort="23"
+        velocity="20"/>
+      </xacro:if>
+      <xacro:if value="${(x_sign == -1)}">
+      <limit
+        lower="-2.618"
+        upper="2.618"
+        effort="23"
+        velocity="20"/>
+      </xacro:if>
+  </joint>
+  <link name="link_${name}_calf">
+    <inertial>
+      <origin
+        xyz="-0.00007 -0.000095 -0.103009"
+        rpy="0 0 0" />
+      <mass
+        value="0.377" />
+      <inertia
+      ixx="3493.59E-06"
+      ixy="0.344E-06"
+      ixz="-0.796E-06"
+      iyy="3516.197E-06"
+      iyz="-2.401E-06"
+      izz="93.614E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://dobot_quad_v2/meshes/calf.STL" scale="1 1 1" />
+      </geometry>
+      <material name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.0 0.0 -0.12" />
+      <geometry>
+        <cylinder length="0.25" radius="0.02" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="joint_${name}_calf_pitch"
+    type="revolute">
+    <origin xyz="0.0 0.0 -0.215" rpy="0 0 0"/>
+    <parent
+      link="link_${name}_thigh" />
+    <child
+      link="link_${name}_calf" />
+    <axis
+      xyz="0 1 0" />
+    <limit
+      lower="-2.53"
+      upper="2.53"
+      effort="55"
+      velocity="20"/>
+  </joint>
+ <link
+   name="link_${name}_foot">
+   <inertial>
+     <origin
+       xyz="0 0 0"
+       rpy="0 0 0" />
+     <mass
+       value="0.05" />
+     <inertia
+       ixx="9.6E-06"
+       ixy="0"
+       ixz="0"
+       iyy="9.6E-06"
+       iyz="0"
+       izz="9.6E-06" />
+   </inertial>
+   <collision>
+     <origin rpy="0 0 0" xyz="0.0 0 0" />
+     <geometry>
+       <sphere radius="0.028" />
+     </geometry>
+   </collision>
+ </link>
+ <joint
+   name="joint_${name}_foot"
+   type="fixed"
+   dont_collapse="true">
+   <origin
+     xyz="0 0 -0.245"
+     rpy="0 0 0" />
+   <parent
+     link="link_${name}_calf" />
+   <child
+     link="link_${name}_foot" />
+   <axis
+     xyz="0 0 0" />
+ </joint>
+ </xacro:macro>
+</robot>

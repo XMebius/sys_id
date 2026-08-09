@@ -86,10 +86,22 @@ def get_robot_paths(root, robot):
             "config": os.path.join(root, "files", "spot_description", "spot_config.yaml"),
             "mesh_dir": os.path.join(root, "files", "spot_description", "meshes", "base", "visual"),
         },
+        # Dobot quadruped (files/dobot_quad_v2). mesh_dir is None because the
+        # package ships shared STL meshes that do not follow the
+        # mesh_dir/<link_name>.obj convention the bounding-ellipsoid code
+        # expects -- so use --solver nls for now; the LMI solver needs the
+        # ellipsoids to be derived from the MJCF collision primitives first.
+        "dobot": {
+            "description_dir": os.path.join(root, "files", "dobot_quad_v2"),
+            "urdf": os.path.join(root, "files", "dobot_quad_v2", "urdf", "dobot_quad_ros.urdf"),
+            "config": os.path.join(root, "files", "dobot_quad_v2", "dobot_config.yaml"),
+            "mesh_dir": None,
+        },
         # Add more robots here as you extend the framework
         # "go1": {...},
         # "anymal": {...},
     }
+
     if robot not in robots:
         raise ValueError(f"Unknown robot='{robot}'. Available: {list(robots.keys())}")
     return robots[robot]

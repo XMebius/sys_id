@@ -1,0 +1,117 @@
+<mujoco model="dobot_quad">
+  <compiler angle="radian" meshdir="../meshes/" autolimits="true"/>
+  <asset>
+    <mesh name="trunk" file="trunk.STL"/>
+    <mesh name="hip" file="hip.STL"/>
+    <mesh name="thigh_l" file="thigh_l.STL"/>
+    <mesh name="calf_motor_l" file="calf_motor_l.STL"/>
+    <mesh name="wheel_l" file="wheel_l.STL" scale="1 -1 1"/>
+    <mesh name="thigh_r" file="thigh_r.STL" scale="1 -1 1"/>
+    <mesh name="calf_motor_r" file="calf_motor_r.STL" scale="1 -1 1"/>
+    <mesh name="wheel_r" file="wheel_r.STL"/>
+  </asset>
+  <worldbody>
+    <body name="link_trunk" pos="0 0 0.5">
+      <inertial pos="0.00187 0.000529 -0.004215" quat="0.00163724 0.707861 0.00153982 0.706348" mass="8.757" diaginertia="0.260108 0.242344 0.0394725"/>
+      <joint name="joint_fixed_world" type="free"/>
+      <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="trunk"/>
+      <geom size="0.16 0.09 0.05" type="box" rgba="0.752941 0.752941 0.752941 1"/>
+      <body name="link_front_left_hip" pos="0.2525 0.07 0">
+        <inertial pos="-0.024455 -0.02303 0" quat="0.592872 0.592872 0.385361 0.385361" mass="0.096" diaginertia="0.000103372 9.385e-05 3.19475e-05"/>
+        <joint name="joint_front_left_abad" pos="0 0 0" axis="1 0 0" range="-0.6632 0.6632"/>
+        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="hip"/>
+        <geom size="0.048 0.02" pos="0 0.08 0" quat="0.707105 0.707108 0 0" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+        <body name="link_front_left_thigh" pos="0 0.08895 0">
+          <inertial pos="0.001426 -0.040341 -0.032953" quat="0.98621 0.164931 -0.0124442 -0.00581601" mass="1.737" diaginertia="0.0111404 0.00986686 0.002704"/>
+          <joint name="joint_front_left_thigh_pitch" pos="0 0 0" axis="0 1 0" range="-0.87266 3.14159"/>
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="thigh_l"/>
+          <geom size="0.065 0.012 0.0165" pos="0 0 -0.1075" quat="0.707105 0 0.707108 0" type="box" rgba="0.752941 0.752941 0.752941 1"/>
+          <body name="link_front_left_calf" pos="0 0 -0.215">
+            <inertial pos="0 0.002545 -0.161439" quat="0.706946 0.00730748 -0.00716991 0.707193" mass="0.6" diaginertia="0.00725663 0.00717632 0.000292977"/>
+            <joint name="joint_front_left_calf_pitch" pos="0 0 0" axis="0 1 0" range="-2.53 2.53"/>
+            <geom pos="0 0 0.215" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="calf_motor_l"/>
+            <geom size="0.012 0.12" pos="0 0 -0.12" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+            <body name="link_front_left_wheel" pos="0 0.0335 -0.265">
+              <inertial pos="0 0.10834 0" quat="0.707107 0 0 0.707107" mass="0.467" diaginertia="0.00158017 0.00091 0.00091"/>
+              <joint name="joint_front_left_wheel" pos="0 0 0" axis="0 1 0"/>
+              <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="wheel_l"/>
+              <geom size="0.082 0.022" pos="0 0.015 0" quat="0.707107 0.707107 0 0" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="link_front_right_hip" pos="0.2525 -0.07 0">
+        <inertial pos="-0.024455 0.02303 0" quat="0.385361 0.385361 0.592872 0.592872" mass="0.096" diaginertia="0.000103372 9.385e-05 3.19475e-05"/>
+        <joint name="joint_front_right_abad" pos="0 0 0" axis="1 0 0" range="-0.6632 0.6632"/>
+        <geom quat="0 1 0 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="hip"/>
+        <geom size="0.048 0.02" pos="0 -0.08 0" quat="0.707105 0.707108 0 0" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+        <body name="link_front_right_thigh" pos="0 -0.08895 0">
+          <inertial pos="0.001426 0.040341 -0.032953" quat="0.98621 -0.164931 -0.0124442 0.00581601" mass="1.737" diaginertia="0.0111404 0.00986686 0.002704"/>
+          <joint name="joint_front_right_thigh_pitch" pos="0 0 0" axis="0 1 0" range="-0.87266 3.14159"/>
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="thigh_r"/>
+          <geom size="0.065 0.012 0.0165" pos="0 0 -0.1075" quat="0.707105 0 0.707108 0" type="box" rgba="0.752941 0.752941 0.752941 1"/>
+          <body name="link_front_right_calf" pos="0 0 -0.215">
+            <inertial pos="0 -0.002545 -0.161439" quat="0.707193 -0.00716991 0.00730748 0.706946" mass="0.6" diaginertia="0.00725663 0.00717632 0.000292977"/>
+            <joint name="joint_front_right_calf_pitch" pos="0 0 0" axis="0 1 0" range="-2.53 2.53"/>
+            <geom pos="0 0 0.215" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="calf_motor_r"/>
+            <geom size="0.012 0.12" pos="0 0 -0.12" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+            <body name="link_front_right_wheel" pos="0 -0.0335 -0.265">
+              <inertial pos="0 -0.10834 0" quat="0.707107 0 0 0.707107" mass="0.467" diaginertia="0.00158017 0.00091 0.00091"/>
+              <joint name="joint_front_right_wheel" pos="0 0 0" axis="0 1 0"/>
+              <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="wheel_r"/>
+              <geom size="0.082 0.022" pos="0 -0.015 0" quat="0.707107 0.707107 0 0" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="link_rear_left_hip" pos="-0.2525 0.07 0">
+        <inertial pos="0.024455 -0.02303 0" quat="0.385361 0.385361 0.592872 0.592872" mass="0.096" diaginertia="0.000103372 9.385e-05 3.19475e-05"/>
+        <joint name="joint_rear_left_abad" pos="0 0 0" axis="1 0 0" range="-0.6632 0.6632"/>
+        <geom quat="0 0 1 0" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="hip"/>
+        <geom size="0.048 0.02" pos="0 0.08 0" quat="0.707105 0.707108 0 0" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+        <body name="link_rear_left_thigh" pos="0 0.08895 0">
+          <inertial pos="-0.001426 -0.040341 -0.032953" quat="0.98621 0.164931 0.0124442 0.00581601" mass="1.737" diaginertia="0.0111404 0.00986686 0.002704"/>
+          <joint name="joint_rear_left_thigh_pitch" pos="0 0 0" axis="0 1 0" range="-2.618 2.618"/>
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="thigh_l"/>
+          <geom size="0.065 0.012 0.0165" pos="0 0 -0.1075" quat="0.707105 0 0.707108 0" type="box" rgba="0.752941 0.752941 0.752941 1"/>
+          <body name="link_rear_left_calf" pos="0 0 -0.215">
+            <inertial pos="0 0.002545 -0.161439" quat="0.706946 0.00730748 -0.00716991 0.707193" mass="0.6" diaginertia="0.00725663 0.00717632 0.000292977"/>
+            <joint name="joint_rear_left_calf_pitch" pos="0 0 0" axis="0 1 0" range="-2.53 2.53"/>
+            <geom pos="0 0 0.215" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="calf_motor_l"/>
+            <geom size="0.012 0.12" pos="0 0 -0.12" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+            <body name="link_rear_left_wheel" pos="0 0.0335 -0.265">
+              <inertial pos="0 0.10834 0" quat="0.707107 0 0 0.707107" mass="0.467" diaginertia="0.00158017 0.00091 0.00091"/>
+              <joint name="joint_rear_left_wheel" pos="0 0 0" axis="0 1 0"/>
+              <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="wheel_l"/>
+              <geom size="0.082 0.022" pos="0 0.015 0" quat="0.707107 0.707107 0 0" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="link_rear_right_hip" pos="-0.2525 -0.07 0">
+        <inertial pos="0.024455 0.02303 0" quat="0.592872 0.592872 0.385361 0.385361" mass="0.096" diaginertia="0.000103372 9.385e-05 3.19475e-05"/>
+        <joint name="joint_rear_right_abad" pos="0 0 0" axis="1 0 0" range="-0.6632 0.6632"/>
+        <geom quat="0 0 0 -1" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="hip"/>
+        <geom size="0.048 0.02" pos="0 -0.08 0" quat="0.707105 0.707108 0 0" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+        <body name="link_rear_right_thigh" pos="0 -0.08895 0">
+          <inertial pos="-0.001426 0.040341 -0.032953" quat="0.98621 -0.164931 0.0124442 -0.00581601" mass="1.737" diaginertia="0.0111404 0.00986686 0.002704"/>
+          <joint name="joint_rear_right_thigh_pitch" pos="0 0 0" axis="0 1 0" range="-2.618 2.618"/>
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="thigh_r"/>
+          <geom size="0.065 0.012 0.0165" pos="0 0 -0.1075" quat="0.707105 0 0.707108 0" type="box" rgba="0.752941 0.752941 0.752941 1"/>
+          <body name="link_rear_right_calf" pos="0 0 -0.215">
+            <inertial pos="0 -0.002545 -0.161439" quat="0.707193 -0.00716991 0.00730748 0.706946" mass="0.6" diaginertia="0.00725663 0.00717632 0.000292977"/>
+            <joint name="joint_rear_right_calf_pitch" pos="0 0 0" axis="0 1 0" range="-2.53 2.53"/>
+            <geom pos="0 0 0.215" type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="calf_motor_r"/>
+            <geom size="0.012 0.12" pos="0 0 -0.12" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+            <body name="link_rear_right_wheel" pos="0 -0.0335 -0.265">
+              <inertial pos="0 -0.10834 0" quat="0.707107 0 0 0.707107" mass="0.467" diaginertia="0.00158017 0.00091 0.00091"/>
+              <joint name="joint_rear_right_wheel" pos="0 0 0" axis="0 1 0"/>
+              <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.752941 0.752941 0.752941 1" mesh="wheel_r"/>
+              <geom size="0.082 0.022" pos="0 -0.015 0" quat="0.707107 0.707107 0 0" type="cylinder" rgba="0.752941 0.752941 0.752941 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

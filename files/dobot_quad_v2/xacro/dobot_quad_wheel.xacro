@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<robot name="dobot_quad_wheel" xmlns:xacro="http://www.ros.org/wiki/xacro">
+<mujoco>
+        <compiler
+        meshdir="../meshes/"
+        balanceinertia="true"
+        discardvisual="false" />
+</mujoco>
+<link
+  name="world">
+</link>
+<link name="link_trunk">
+  <inertial>
+    <origin
+      xyz="0.002737 0.000769 -0.003468"
+      rpy="0 0 0"/>
+    <mass
+      value="8.320" />
+    <inertia
+      ixx="37036.047E-06"
+      ixy="31.980E-06"
+      ixz="150.556E-06"
+      iyy="217566.467E-06"
+      iyz="36.358E-06"
+      izz="233840.411E-06" />
+  </inertial>
+  <visual>
+    <origin
+      xyz="0 0 0"
+      rpy="0 0 0" />
+    <geometry>
+      <mesh
+        filename="package://dobot_quad_v2/meshes/trunk.STL" scale="1 1 1"/>
+    </geometry>
+    <material name="">
+      <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+    </material>
+  </visual>
+  <collision>
+    <origin rpy="0 0 0" xyz="0 0 0" />
+    <geometry>
+      <box size="0.7 0.18 0.12" />
+    </geometry>
+  </collision>
+</link>
+ <joint
+    name="joint_fixed_world"
+    type="floating">
+    <origin
+      xyz="0 0 0.5"
+      rpy="0 0 0" />
+    <parent
+      link="world" />
+    <child
+      link="link_trunk" />
+  </joint>
+  <xacro:include filename="$(find dobot_quad_v2)/xacro/leg_dobot_quad_wheel_collision_complete.xacro"/>
+  <xacro:leg_dobot_quad name="front_left"  hip_x="0.2525" hip_y="0.062"  x_sign="1" y_sign="1"/>
+  <xacro:leg_dobot_quad name="front_right" hip_x="0.2525" hip_y="-0.062" x_sign="1" y_sign="-1"/>
+  <xacro:leg_dobot_quad name="rear_left"  hip_x="-0.2525" hip_y="0.062" x_sign="-1" y_sign="1"/>
+  <xacro:leg_dobot_quad name="rear_right" hip_x="-0.2525" hip_y="-0.062" x_sign="-1" y_sign="-1"/>
+</robot>
