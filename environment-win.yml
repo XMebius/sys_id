@@ -1,0 +1,29 @@
+# Windows 版环境（原 environment.yml 是从 Linux 机器完整导出的，含 linux-64 构建号，无法在 Windows 上使用）
+# 差异说明：
+#   - 只声明直接依赖，让 conda 自行解析，不锁定构建号
+#   - 去掉 MOSEK（商业求解器）；改用 clarabel / scs 这两个免费 SDP 求解器
+#     需要配合 lmi_solver.py 中 solver 参数的修改
+#   - pinocchio 锁 3.7.*，与作者环境一致（win-64 有 py310/py311 构建）
+name: sys_idn
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  # 数值与绘图
+  - numpy
+  - scipy
+  - matplotlib
+  - pyyaml
+  # 机器人动力学
+  - pinocchio=3.7.*
+  - trimesh
+  # 优化
+  - casadi
+  - cvxpy
+  - clarabel        # 免费 SDP 求解器（内点法），替代 MOSEK
+  - scs             # 免费 SDP 求解器（一阶法），备选
+  # urdf_parser_py 的依赖
+  - lxml
+  - pip
+  - pip:
+      - urdf-parser-py==0.0.4
