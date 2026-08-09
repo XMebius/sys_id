@@ -719,7 +719,7 @@ class RigidBodyDynamics(ABC):
         tau_meas = np.vstack(tau_meas)
         
         error = tau_pred - tau_meas
-        rmse_total = np.mean(np.square(np.linalg.norm(error, axis=1))) # overall RMSE
+        rmse_total = np.sqrt(np.mean(np.square(error))) # overall RMSE (N*m)
         joint_tau_rmse = np.sqrt(np.mean(np.square(error), axis=0)) # RMSE for each joint
         print("\n--------------------Torque Prediction Errors--------------------")
         print(f'RMSE for joint torques prediction using {param_name} parameters: total= {rmse_total}\nper_joints={joint_tau_rmse}')
