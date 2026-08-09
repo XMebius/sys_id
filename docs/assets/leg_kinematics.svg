@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 540" width="940" height="540">
+  <defs>
+    <style>
+      text { font-family: 'Segoe UI', Arial, sans-serif; fill: #212121; }
+      .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 4; stroke-linejoin: round; }
+    </style>
+    <marker id="arrowGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#616161"/>
+    </marker>
+    <marker id="arrowBlack" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#212121"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1565c0"/>
+    </marker>
+  </defs>
+
+  <!-- background -->
+  <rect x="0" y="0" width="940" height="540" fill="#ffffff"/>
+
+  <!-- title -->
+  <text x="470" y="28" text-anchor="middle" font-size="20" font-weight="600" class="halo">3-DoF 机器狗单腿运动学测试台架示意图</text>
+  <text x="470" y="46" text-anchor="middle" font-size="13" fill="#616161" class="halo">侧视示意图 &#183; 固定于实验桌边缘的测试台架 (side-view schematic)</text>
+
+  <!-- ===================== table ===================== -->
+  <rect x="40" y="110" width="520" height="22" fill="#8a6d4f" stroke="#5d4037" stroke-width="2"/>
+  <rect x="90" y="132" width="20" height="208" fill="#8a6d4f" stroke="#5d4037" stroke-width="2"/>
+  <rect x="480" y="132" width="20" height="208" fill="#8a6d4f" stroke="#5d4037" stroke-width="2"/>
+  <text x="300" y="95" text-anchor="middle" font-size="14" class="halo">实验桌 (test bench)</text>
+
+  <!-- mount block -->
+  <rect x="505" y="68" width="55" height="42" rx="3" fill="#37474f" stroke="#212121" stroke-width="2"/>
+  <text x="532" y="58" text-anchor="middle" font-size="13" class="halo">安装座 (mount)</text>
+
+  <!-- ===================== ground line (leg cannot reach it) ===================== -->
+  <line x1="40" y1="460" x2="900" y2="460" stroke="#bdbdbd" stroke-width="2" stroke-dasharray="2 6"/>
+  <g stroke="#e0e0e0" stroke-width="1.5">
+    <line x1="46" y1="460" x2="38" y2="472"/>
+    <line x1="76" y1="460" x2="68" y2="472"/>
+    <line x1="106" y1="460" x2="98" y2="472"/>
+    <line x1="136" y1="460" x2="128" y2="472"/>
+    <line x1="166" y1="460" x2="158" y2="472"/>
+    <line x1="226" y1="460" x2="218" y2="472"/>
+    <line x1="256" y1="460" x2="248" y2="472"/>
+    <line x1="286" y1="460" x2="278" y2="472"/>
+    <line x1="316" y1="460" x2="308" y2="472"/>
+    <line x1="346" y1="460" x2="338" y2="472"/>
+    <line x1="376" y1="460" x2="368" y2="472"/>
+    <line x1="406" y1="460" x2="398" y2="472"/>
+    <line x1="436" y1="460" x2="428" y2="472"/>
+    <line x1="466" y1="460" x2="458" y2="472"/>
+    <line x1="646" y1="460" x2="638" y2="472"/>
+    <line x1="676" y1="460" x2="668" y2="472"/>
+    <line x1="706" y1="460" x2="698" y2="472"/>
+    <line x1="736" y1="460" x2="728" y2="472"/>
+    <line x1="766" y1="460" x2="758" y2="472"/>
+    <line x1="796" y1="460" x2="788" y2="472"/>
+  </g>
+  <text x="700" y="440" text-anchor="middle" font-size="12" fill="#757575" class="halo">地面 (ground) &#8212; 腿部悬空，未接触地面</text>
+
+  <!-- clearance dimension: foot to ground -->
+  <line x1="610" y1="397" x2="610" y2="459" stroke="#616161" stroke-width="1.3" marker-start="url(#arrowGray)" marker-end="url(#arrowGray)"/>
+  <line x1="597" y1="397" x2="612" y2="397" stroke="#9e9e9e" stroke-width="1"/>
+  <line x1="597" y1="459" x2="612" y2="459" stroke="#9e9e9e" stroke-width="1"/>
+  <text x="618" y="430" font-size="11" fill="#757575" class="halo">悬空间隙</text>
+
+  <!-- ===================== leg bounding ellipsoids (behind links) ===================== -->
+  <ellipse cx="560" cy="170" rx="16" ry="34" fill="none" stroke="#2e7d32" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <ellipse cx="605" cy="235" rx="80" ry="22" fill="none" stroke="#2e7d32" stroke-width="1.6" stroke-dasharray="6 4" transform="rotate(45 605 235)"/>
+  <ellipse cx="620" cy="335" rx="78" ry="20" fill="none" stroke="#2e7d32" stroke-width="1.6" stroke-dasharray="6 4" transform="rotate(118.6 620 335)"/>
+
+  <!-- ===================== leg links ===================== -->
+  <line x1="560" y1="150" x2="560" y2="190" stroke="#37474f" stroke-width="10" stroke-linecap="round"/>
+  <line x1="560" y1="190" x2="650" y2="280" stroke="#37474f" stroke-width="10" stroke-linecap="round"/>
+  <line x1="650" y1="280" x2="590" y2="390" stroke="#37474f" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- link length dimensions -->
+  <!-- hip link 0.097 m -->
+  <line x1="520" y1="150" x2="520" y2="190" stroke="#616161" stroke-width="1.3" marker-start="url(#arrowGray)" marker-end="url(#arrowGray)"/>
+  <line x1="520" y1="150" x2="548" y2="150" stroke="#9e9e9e" stroke-width="1"/>
+  <line x1="520" y1="190" x2="548" y2="190" stroke="#9e9e9e" stroke-width="1"/>
+  <text x="508" y="173" text-anchor="end" font-size="13" class="halo">0.097 m</text>
+
+  <!-- thigh link 0.215 m -->
+  <line x1="577.7" y1="172.3" x2="667.7" y2="262.3" stroke="#616161" stroke-width="1.3" marker-start="url(#arrowGray)" marker-end="url(#arrowGray)"/>
+  <line x1="577.7" y1="172.3" x2="562" y2="188" stroke="#9e9e9e" stroke-width="1"/>
+  <line x1="667.7" y1="262.3" x2="652" y2="278" stroke="#9e9e9e" stroke-width="1"/>
+  <text x="632" y="203" text-anchor="middle" font-size="13" class="halo">0.215 m</text>
+
+  <!-- calf link 0.245 m -->
+  <line x1="628" y1="268" x2="568" y2="378" stroke="#616161" stroke-width="1.3" marker-start="url(#arrowGray)" marker-end="url(#arrowGray)"/>
+  <line x1="628" y1="268" x2="646" y2="279" stroke="#9e9e9e" stroke-width="1"/>
+  <line x1="568" y1="378" x2="586" y2="389" stroke="#9e9e9e" stroke-width="1"/>
+  <text x="585" y="316" text-anchor="middle" font-size="13" class="halo">0.245 m</text>
+
+  <!-- ===================== centers of mass ===================== -->
+  <g stroke="#c62828" stroke-width="1.5">
+    <circle cx="560" cy="170" r="4" fill="#c62828" stroke="none"/>
+    <line x1="554" y1="170" x2="566" y2="170"/>
+    <line x1="560" y1="164" x2="560" y2="176"/>
+  </g>
+  <text x="612" y="166" text-anchor="start" font-size="13" class="halo">m&#8321; = 0.086 kg</text>
+
+  <g stroke="#c62828" stroke-width="1.5">
+    <circle cx="605" cy="235" r="4" fill="#c62828" stroke="none"/>
+    <line x1="599" y1="235" x2="611" y2="235"/>
+    <line x1="605" y1="229" x2="605" y2="241"/>
+  </g>
+  <text x="566" y="276" text-anchor="end" font-size="13" class="halo">m&#8322; = 1.716 kg</text>
+
+  <g stroke="#c62828" stroke-width="1.5">
+    <circle cx="620" cy="335" r="4" fill="#c62828" stroke="none"/>
+    <line x1="614" y1="335" x2="626" y2="335"/>
+    <line x1="620" y1="329" x2="620" y2="341"/>
+  </g>
+  <text x="660" y="360" text-anchor="start" font-size="13" class="halo">m&#8323; = 0.427 kg (含足端)</text>
+
+  <!-- ===================== joints ===================== -->
+  <circle cx="560" cy="150" r="14" fill="#ffffff" stroke="#1565c0" stroke-width="3"/>
+  <circle cx="560" cy="190" r="14" fill="#ffffff" stroke="#1565c0" stroke-width="3"/>
+  <circle cx="650" cy="280" r="14" fill="#ffffff" stroke="#1565c0" stroke-width="3"/>
+
+  <!-- foot -->
+  <circle cx="590" cy="390" r="7" fill="#37474f" stroke="#212121" stroke-width="1.5"/>
+  <text x="590" y="412" text-anchor="middle" font-size="13" class="halo">足端 (foot)</text>
+
+  <!-- joint 1 : abad, rotation axis along x (in-plane) -->
+  <path d="M 520,142 A 15,15 0 1 1 520,158" fill="none" stroke="#1565c0" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <text x="498" y="128" text-anchor="end" font-size="13" class="halo">基座固定 (fixed base)</text>
+  <text x="498" y="150" text-anchor="end" font-size="14" class="halo">q&#8321; (绕 x&#770;)</text>
+
+  <!-- joint 2 : thigh pitch, axis into page -->
+  <g transform="translate(536,208)">
+    <circle r="9" fill="#ffffff" stroke="#1565c0" stroke-width="2"/>
+    <line x1="-6" y1="-6" x2="6" y2="6" stroke="#1565c0" stroke-width="2"/>
+    <line x1="-6" y1="6" x2="6" y2="-6" stroke="#1565c0" stroke-width="2"/>
+  </g>
+  <text x="505" y="216" text-anchor="end" font-size="14" class="halo">q&#8322; (绕 y&#770;)</text>
+
+  <!-- joint 3 : calf pitch, axis into page -->
+  <g transform="translate(676,262)">
+    <circle r="9" fill="#ffffff" stroke="#1565c0" stroke-width="2"/>
+    <line x1="-6" y1="-6" x2="6" y2="6" stroke="#1565c0" stroke-width="2"/>
+    <line x1="-6" y1="6" x2="6" y2="-6" stroke="#1565c0" stroke-width="2"/>
+  </g>
+  <text x="692" y="258" text-anchor="start" font-size="14" class="halo">q&#8323; (绕 y&#770;)</text>
+
+  <!-- ===================== legend: symbols ===================== -->
+  <rect x="750" y="65" width="180" height="222" rx="8" fill="#ffffff" stroke="#9e9e9e" stroke-width="1"/>
+  <text x="840" y="85" text-anchor="middle" font-size="14" font-weight="600">图例 (Legend)</text>
+
+  <line x1="766" y1="108" x2="794" y2="108" stroke="#37474f" stroke-width="8" stroke-linecap="round"/>
+  <text x="802" y="112" font-size="12">连杆 (link)</text>
+
+  <circle cx="780" cy="142" r="8" fill="#ffffff" stroke="#1565c0" stroke-width="2.5"/>
+  <text x="802" y="146" font-size="12">关节 (joint)</text>
+
+  <g stroke="#c62828" stroke-width="1.5">
+    <circle cx="780" cy="176" r="4" fill="#c62828" stroke="none"/>
+    <line x1="774" y1="176" x2="786" y2="176"/>
+    <line x1="780" y1="170" x2="780" y2="182"/>
+  </g>
+  <text x="802" y="180" font-size="12">质心 (CoM)</text>
+
+  <ellipse cx="780" cy="210" rx="16" ry="7" fill="none" stroke="#2e7d32" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="802" y="214" font-size="12">包络椭球</text>
+
+  <g transform="translate(774,244)">
+    <circle r="7" fill="#ffffff" stroke="#1565c0" stroke-width="1.8"/>
+    <line x1="-5" y1="-5" x2="5" y2="5" stroke="#1565c0" stroke-width="1.8"/>
+    <line x1="-5" y1="5" x2="5" y2="-5" stroke="#1565c0" stroke-width="1.8"/>
+  </g>
+  <text x="780" y="248" font-size="11">&#8855; = 转轴垂直纸面 (绕y&#770;)</text>
+  <text x="780" y="266" font-size="11">&#8635; = 转轴在纸面内 (绕x&#770;)</text>
+
+  <!-- ===================== legend: coordinate frame (bottom-left) ===================== -->
+  <rect x="20" y="452" width="180" height="76" rx="8" fill="#ffffff" stroke="#9e9e9e" stroke-width="1"/>
+  <text x="110" y="470" text-anchor="middle" font-size="13" font-weight="600">坐标系 (frame)</text>
+  <line x1="55" y1="505" x2="105" y2="505" stroke="#212121" stroke-width="2" marker-end="url(#arrowBlack)"/>
+  <line x1="55" y1="505" x2="55" y2="478" stroke="#212121" stroke-width="2" marker-end="url(#arrowBlack)"/>
+  <circle cx="55" cy="505" r="8" fill="#ffffff" stroke="#212121" stroke-width="1.8"/>
+  <line x1="49.3" y1="499.3" x2="60.7" y2="510.7" stroke="#212121" stroke-width="1.5"/>
+  <line x1="49.3" y1="510.7" x2="60.7" y2="499.3" stroke="#212121" stroke-width="1.5"/>
+  <text x="112" y="509" font-size="14">x&#770;</text>
+  <text x="55" y="472" text-anchor="middle" font-size="14">z&#770;</text>
+  <text x="70" y="522" font-size="11" fill="#616161">y&#770; (指向纸内)</text>
+
+</svg>

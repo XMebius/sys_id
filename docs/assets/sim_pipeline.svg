@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="Segoe UI, Arial, sans-serif">
+  <!-- 白色背景 -->
+  <rect width="900" height="470" fill="white"/>
+
+  <!-- 红色虚线（信息边界） -->
+  <line x1="560" y1="30" x2="560" y2="440" stroke="red" stroke-width="3" stroke-dasharray="8,4"/>
+
+  <!-- 信息边界标注 -->
+  <text x="560" y="460" text-anchor="middle" font-size="15" fill="red" font-weight="bold">信息边界</text>
+
+  <!-- 左侧浅灰色标题框 -->
+  <rect x="50" y="3" width="450" height="22" fill="#f5f5f5" stroke="none"/>
+  <text x="275" y="18" text-anchor="middle" font-size="12" fill="#666">仿真侧（算法看不到）</text>
+
+  <!-- 右侧浅灰色标题框 -->
+  <rect x="560" y="3" width="340" height="22" fill="#f5f5f5" stroke="none"/>
+  <text x="730" y="18" text-anchor="middle" font-size="12" fill="#666">算法侧</text>
+
+  <!-- 定义箭头标记 -->
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+      <polygon points="0 0, 10 3, 0 6" fill="black"/>
+    </marker>
+    <marker id="arrowhead-gray" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+      <polygon points="0 0, 10 3, 0 6" fill="#616161"/>
+    </marker>
+  </defs>
+
+  <!-- 框 A: dobot_leg.urdf 名义参数 φ_nom -->
+  <rect x="60" y="50" width="200" height="50" rx="5" fill="white" stroke="#1565c0" stroke-width="2"/>
+  <text x="160" y="72" text-anchor="middle" font-size="14" fill="black">dobot_leg.urdf</text>
+  <text x="160" y="90" text-anchor="middle" font-size="13" fill="black">名义参数 φ_nom</text>
+
+  <!-- 框 B: 已知随机扰动（椭球相容） -->
+  <rect x="60" y="150" width="200" height="50" rx="5" fill="white" stroke="#1565c0" stroke-width="2"/>
+  <text x="160" y="172" text-anchor="middle" font-size="14" fill="black">已知随机扰动</text>
+  <text x="160" y="190" text-anchor="middle" font-size="13" fill="black">（椭球相容）</text>
+
+  <!-- 框 C: 真值 φ_true -->
+  <rect x="60" y="250" width="200" height="50" rx="5" fill="white" stroke="#1565c0" stroke-width="2"/>
+  <text x="160" y="281" text-anchor="middle" font-size="14" fill="black">真值 φ_true</text>
+
+  <!-- 框 D: MuJoCo 仿真 (dobot_leg.xml) -->
+  <rect x="300" y="250" width="200" height="50" rx="5" fill="white" stroke="#1565c0" stroke-width="2"/>
+  <text x="400" y="272" text-anchor="middle" font-size="14" fill="black">MuJoCo 仿真</text>
+  <text x="400" y="290" text-anchor="middle" font-size="12" fill="black">(dobot_leg.xml)</text>
+
+  <!-- 框 E: 数据 (q, q̇, q̈, τ) -->
+  <rect x="300" y="360" width="200" height="50" rx="5" fill="white" stroke="#1565c0" stroke-width="2"/>
+  <text x="400" y="391" text-anchor="middle" font-size="14" fill="black">数据 (q, q̇, q̈, τ)</text>
+
+  <!-- 框 F: 辨识求解器 LMI / NLS（先验 = φ_nom） -->
+  <rect x="620" y="150" width="220" height="70" rx="5" fill="white" stroke="#1565c0" stroke-width="2"/>
+  <text x="730" y="175" text-anchor="middle" font-size="14" fill="black">辨识求解器</text>
+  <text x="730" y="193" text-anchor="middle" font-size="14" fill="black">LMI / NLS</text>
+  <text x="730" y="210" text-anchor="middle" font-size="12" fill="#555">（先验 = φ_nom）</text>
+
+  <!-- 框 G: 辨识结果 φ̂ -->
+  <rect x="620" y="290" width="220" height="50" rx="5" fill="white" stroke="#1565c0" stroke-width="2"/>
+  <text x="730" y="321" text-anchor="middle" font-size="14" fill="black">辨识结果 φ̂</text>
+
+  <!-- 框 H: 打分（仅此处用 φ_true） -->
+  <rect x="620" y="390" width="220" height="50" rx="5" fill="white" stroke="#1565c0" stroke-width="2"/>
+  <text x="730" y="415" text-anchor="middle" font-size="13" fill="black">打分（仅此处用</text>
+  <text x="730" y="429" text-anchor="middle" font-size="13" fill="black">φ_true）</text>
+
+  <!-- 箭头 A→B -->
+  <line x1="160" y1="100" x2="160" y2="150" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- 箭头 B→C -->
+  <line x1="160" y1="200" x2="160" y2="250" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- 箭头 C→D -->
+  <line x1="260" y1="275" x2="300" y2="275" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- 箭头 D→E -->
+  <line x1="400" y1="300" x2="400" y2="360" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- 箭头 E→F (折线穿过信息边界) -->
+  <polyline points="500,385 580,385 580,185 620,185" stroke="black" stroke-width="2" fill="none" marker-end="url(#arrowhead)"/>
+
+  <!-- 箭头 F→G -->
+  <line x1="730" y1="220" x2="730" y2="290" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- 箭头 G→H -->
+  <line x1="730" y1="340" x2="730" y2="390" stroke="black" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- 箭头 A→F (先验长箭头) -->
+  <polyline points="260,75 540,75 540,165 620,165" stroke="black" stroke-width="2" fill="none" marker-end="url(#arrowhead)"/>
+  <text x="400" y="60" text-anchor="middle" font-size="12" fill="black" font-weight="500">先验（正则化中心）</text>
+
+  <!-- 箭头 C→H (灰色虚线，仅用于打分) -->
+  <polyline points="160,300 160,340 540,340 540,415 620,415" stroke="#616161" stroke-width="2" stroke-dasharray="5,3" fill="none" marker-end="url(#arrowhead-gray)"/>
+  <text x="350" y="355" text-anchor="middle" font-size="11" fill="#616161">仅用于打分，不进入求解</text>
+
+</svg>

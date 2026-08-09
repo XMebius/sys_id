@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420">
+  <rect width="880" height="420" fill="#ffffff"/>
+  <defs>
+    <style>
+      .axis-label { font-family: Segoe UI, Arial, sans-serif; font-size: 12px; fill: #333; }
+      .param-label { font-family: Segoe UI, Arial, sans-serif; font-size: 11px; fill: #333; text-anchor: middle; }
+      .group-label { font-family: Segoe UI, Arial, sans-serif; font-size: 15px; font-weight: bold; fill: #333; text-anchor: middle; }
+      .axis-title { font-family: Segoe UI, Arial, sans-serif; font-size: 13px; fill: #333; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <!-- y轴网格线和标签 -->
+  <line x1="50" y1="330" x2="860" y2="330" stroke="#e0e0e0" stroke-width="1"/>
+  <text x="40" y="335" text-anchor="end" class="axis-label">0</text>
+
+  <line x1="50" y1="190" x2="860" y2="190" stroke="#e0e0e0" stroke-width="1"/>
+  <text x="40" y="195" text-anchor="end" class="axis-label">0.5</text>
+
+  <line x1="50" y1="50" x2="860" y2="50" stroke="#e0e0e0" stroke-width="1"/>
+  <text x="40" y="55" text-anchor="end" class="axis-label">1.0</text>
+
+  <!-- y轴标题 -->
+  <text x="15" y="190" class="axis-title" transform="rotate(-90 15 190)">可辨识度</text>
+
+  <!-- 组间分隔虚线 -->
+  <line x1="324" y1="40" x2="324" y2="340" stroke="#e0e0e0" stroke-width="1" stroke-dasharray="4,4"/>
+  <line x1="600" y1="40" x2="600" y2="340" stroke="#e0e0e0" stroke-width="1" stroke-dasharray="4,4"/>
+
+  <!-- Hip组 -->
+  <rect x="60" y="327" width="18" height="3" fill="#c62828"/>
+  <text x="69" y="345" class="param-label" transform="rotate(-45 69 345)">m</text>
+
+  <rect x="86" y="327" width="18" height="3" fill="#c62828"/>
+  <text x="95" y="345" class="param-label" transform="rotate(-45 95 345)">hx</text>
+
+  <rect x="112" y="233.68" width="18" height="96.32" fill="#ef6c00"/>
+  <text x="121" y="345" class="param-label" transform="rotate(-45 121 345)">hy</text>
+
+  <rect x="138" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="147" y="345" class="param-label" transform="rotate(-45 147 345)">hz</text>
+
+  <rect x="164" y="191.68" width="18" height="138.32" fill="#ef6c00"/>
+  <text x="173" y="345" class="param-label" transform="rotate(-45 173 345)">Ixx</text>
+
+  <rect x="190" y="327" width="18" height="3" fill="#c62828"/>
+  <text x="199" y="345" class="param-label" transform="rotate(-45 199 345)">Ixy</text>
+
+  <rect x="216" y="327" width="18" height="3" fill="#c62828"/>
+  <text x="225" y="345" class="param-label" transform="rotate(-45 225 345)">Iyy</text>
+
+  <rect x="242" y="327" width="18" height="3" fill="#c62828"/>
+  <text x="251" y="345" class="param-label" transform="rotate(-45 251 345)">Ixz</text>
+
+  <rect x="268" y="327" width="18" height="3" fill="#c62828"/>
+  <text x="277" y="345" class="param-label" transform="rotate(-45 277 345)">Iyz</text>
+
+  <rect x="294" y="327" width="18" height="3" fill="#c62828"/>
+  <text x="303" y="345" class="param-label" transform="rotate(-45 303 345)">Izz</text>
+
+  <!-- Hip组标签 -->
+  <text x="177" y="375" class="group-label">hip</text>
+
+  <!-- Thigh组 -->
+  <rect x="336" y="329.16" width="18" height="0.84" fill="#c62828"/>
+  <text x="345" y="345" class="param-label" transform="rotate(-45 345 345)">m</text>
+
+  <rect x="362" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="371" y="345" class="param-label" transform="rotate(-45 371 345)">hx</text>
+
+  <rect x="388" y="235.36" width="18" height="94.64" fill="#ef6c00"/>
+  <text x="397" y="345" class="param-label" transform="rotate(-45 397 345)">hy</text>
+
+  <rect x="414" y="62.32" width="18" height="267.68" fill="#2e7d32"/>
+  <text x="423" y="345" class="param-label" transform="rotate(-45 423 345)">hz</text>
+
+  <rect x="440" y="155.56" width="18" height="174.44" fill="#ef6c00"/>
+  <text x="449" y="345" class="param-label" transform="rotate(-45 449 345)">Ixx</text>
+
+  <rect x="466" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="475" y="345" class="param-label" transform="rotate(-45 475 345)">Ixy</text>
+
+  <rect x="492" y="50.56" width="18" height="279.44" fill="#2e7d32"/>
+  <text x="501" y="345" class="param-label" transform="rotate(-45 501 345)">Iyy</text>
+
+  <rect x="518" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="527" y="345" class="param-label" transform="rotate(-45 527 345)">Ixz</text>
+
+  <rect x="544" y="57.8" width="18" height="272.2" fill="#2e7d32"/>
+  <text x="553" y="345" class="param-label" transform="rotate(-45 553 345)">Iyz</text>
+
+  <rect x="570" y="155.56" width="18" height="174.44" fill="#ef6c00"/>
+  <text x="579" y="345" class="param-label" transform="rotate(-45 579 345)">Izz</text>
+
+  <!-- Thigh组标签 -->
+  <text x="453" y="375" class="group-label">thigh</text>
+
+  <!-- Calf组 -->
+  <rect x="612" y="316" width="18" height="14" fill="#c62828"/>
+  <text x="621" y="345" class="param-label" transform="rotate(-45 621 345)">m</text>
+
+  <rect x="638" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="647" y="345" class="param-label" transform="rotate(-45 647 345)">hx</text>
+
+  <rect x="664" y="231.16" width="18" height="98.84" fill="#ef6c00"/>
+  <text x="673" y="345" class="param-label" transform="rotate(-45 673 345)">hy</text>
+
+  <rect x="690" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="699" y="345" class="param-label" transform="rotate(-45 699 345)">hz</text>
+
+  <rect x="716" y="155.56" width="18" height="174.44" fill="#ef6c00"/>
+  <text x="725" y="345" class="param-label" transform="rotate(-45 725 345)">Ixx</text>
+
+  <rect x="742" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="751" y="345" class="param-label" transform="rotate(-45 751 345)">Ixy</text>
+
+  <rect x="768" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="777" y="345" class="param-label" transform="rotate(-45 777 345)">Iyy</text>
+
+  <rect x="794" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="803" y="345" class="param-label" transform="rotate(-45 803 345)">Ixz</text>
+
+  <rect x="820" y="50" width="18" height="280" fill="#2e7d32"/>
+  <text x="829" y="345" class="param-label" transform="rotate(-45 829 345)">Iyz</text>
+
+  <rect x="846" y="155.56" width="18" height="174.44" fill="#ef6c00"/>
+  <text x="855" y="345" class="param-label" transform="rotate(-45 855 345)">Izz</text>
+
+  <!-- Calf组标签 -->
+  <text x="729" y="375" class="group-label">calf</text>
+
+</svg>
