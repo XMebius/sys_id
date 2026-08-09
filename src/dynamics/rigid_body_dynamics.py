@@ -605,12 +605,14 @@ class RigidBodyDynamics(ABC):
     
     def get_physical_consistency(self, phi):
         # Returns the minimum eigenvalue of matrices in LMI constraints and trace(J@Q)
-        # For phiysical consistency all values should be non-negative
+        # For physical consistency all values should be non-negative
         eigval_I_bar = np.zeros(self.num_links)
         eigval_I = np.zeros(self.num_links)      # Spatial body inertia
         eigval_J = np.zeros(self.num_links)      # Pseudo inertia
-        trace_JQ = None
-        
+        # Allocate once, outside the loop (a per-iteration reset would wipe
+        # the entries of all previously processed links).
+        trace_JQ = np.zeros(self.num_links) if self.bounding_ellipsoids is not None else None
+
         for idx in range(self.num_links):
             j = idx * 10
             m, h_x, h_y, h_z, I_xx, I_xy, I_yy, I_xz, I_yz, I_zz = phi[j: j+10]
@@ -624,14 +626,14 @@ class RigidBodyDynamics(ABC):
             ])
 
             # Spatial body inertia (6x6)
-            I = np.zeros((6, 6), dtype=np.float32)
+            I = np.zeros((6, 6), dtype=np.float64)
             I[:3, :3] = I_bar
             I[:3, 3:] = pin.skew(h)
             I[3:, :3] = pin.skew(h).T
             I[3:, 3:] = m * np.eye(3)
 
             # Pseudo inertia matrix (4x4)
-            J = np.zeros((4, 4), dtype=np.float32)
+            J = np.zeros((4, 4), dtype=np.float64)
             J[:3, :3] = 0.5 * np.trace(I_bar) * np.eye(3) - I_bar
             J[:3, 3] = h
             J[3, :3] = h
@@ -639,15 +641,17 @@ class RigidBodyDynamics(ABC):
 
             # Bounding ellipsoid constraint
             if self.bounding_ellipsoids is not None:
-                trace_JQ = np.zeros(self.num_links)
                 ellipsoid = self.bounding_ellipsoids[idx]
-                semi_axes = ellipsoid["semi_axes"]
-                center = ellipsoid["center"]
+                semi_axes = np.asarray(ellipsoid["semi_axes"], dtype=np.float64)
+                center = np.asarray(ellipsoid["center"], dtype=np.float64)
 
                 Q = np.linalg.inv(np.diag(semi_axes) ** 2)
 
-                Q_full = np.zeros((4, 4), dtype=np.float32)
-                Q_full[:3, :3] = Q
+                # Homogeneous form of 1 - (x-c)^T Q (x-c) >= 0; the top-left
+                # block must be -Q (same convention as
+                # LMISolver._construct_ellipsoid_matrix).
+                Q_full = np.zeros((4, 4), dtype=np.float64)
+                Q_full[:3, :3] = -Q
                 Q_full[:3, 3] = Q @ center
                 Q_full[3, :3] = (Q @ center).T
                 Q_full[3, 3] = 1.0 - center.T @ Q @ center
