@@ -1,0 +1,14 @@
+robot:
+  name: "dobot_leg"
+  # Total mass of the 3 identified links (hip + thigh + calf + foot).
+  # foot is behind a FIXED joint, so it is merged into the calf by Pinocchio;
+  # it still counts toward the total.  0.08629 + 1.71551 + 0.377 + 0.05
+  mass: 2.2288 # Kg
+  end_effectors_frame_names:
+    - "link_front_left_foot"
+  # Must follow the Pinocchio kinematic tree: child link of joints 1..3.
+  # link_front_left_foot is NOT listed -- it is merged into the calf.
+  link_names:
+    - "link_front_left_hip"
+    - "link_front_left_thigh"
+    - "link_front_left_calf"

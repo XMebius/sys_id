@@ -1,0 +1,158 @@
+<?xml version="1.0" ?>
+<!-- ===================================================================== -->
+<!-- Dobot quadruped - FRONT LEFT LEG ONLY, FIXED BASE (3 DoF)             -->
+<!--                                                                       -->
+<!-- Extracted verbatim from urdf/dobot_quad_ros.urdf (front-left chain).   -->
+<!-- Every mass / CoM / inertia value below is a byte-for-byte copy of the  -->
+<!-- corresponding link in the full-robot URDF - do not hand-edit them     -->
+<!-- separately, or the leg and the quadruped will disagree.                -->
+<!--                                                                       -->
+<!-- Purpose: the single-leg test-stand experiment of                       -->
+<!--   Wensing, Kim, Slotine, "Linear Matrix Inequalities for               -->
+<!--   Physically-Consistent Inertial Parameter Identification", RA-L 2018  -->
+<!-- (Sec. VI, MIT Cheetah leg). The base link is NOT connected by any      -->
+<!-- joint, so Pinocchio's buildModelFromUrdf (without a FreeFlyer) treats  -->
+<!-- it as ground: its inertia never enters the identification.             -->
+<!--                                                                       -->
+<!-- Resulting Pinocchio model:                                            -->
+<!--   njoints = 4 (universe + 3 revolute)  ->  num_links = 3, phi in R^30  -->
+<!--   link_foot is a FIXED joint and is MERGED into link_front_left_calf,  -->
+<!--   so the calf's true parameters are the calf+foot composite.           -->
+<!-- ===================================================================== -->
+<robot name="dobot_leg">
+
+  <!-- Ground / test stand. No <inertial> on purpose: it is the fixed root
+       and Pinocchio would discard its inertia anyway. The box is only so
+       the leg has something visible to hang from in the viewer. -->
+  <link name="base">
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0.02"/>
+      <geometry>
+        <box size="0.12 0.16 0.04"/>
+      </geometry>
+      <material name="stand">
+        <color rgba="0.30 0.32 0.36 1"/>
+      </material>
+    </visual>
+  </link>
+
+  <!-- ============================ abad (RX) ============================ -->
+  <joint name="joint_front_left_abad" type="revolute">
+    <origin rpy="0 0 0" xyz="0 0 0"/>
+    <parent link="base"/>
+    <child link="link_front_left_hip"/>
+    <axis xyz="1 0 0"/>
+    <limit effort="23" lower="-0.6632" upper="0.6632" velocity="20"/>
+  </joint>
+
+  <link name="link_front_left_hip">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.02446 -0.01759 0.0"/>
+      <mass value="0.08629"/>
+      <inertia ixx="32.49745E-06" ixy="17.76601E-06" ixz="0.00094E-06" iyy="79.98423E-06" iyz="0.00014E-06" izz="75.89543E-06"/>
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="package://dobot_quad_v2/meshes/hip.STL" scale="1 1 1"/>
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="1.5708 0 0" xyz="0 0.08 0"/>
+      <geometry>
+        <cylinder length="0.04" radius="0.048"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- ========================== thigh pitch (RY) ======================== -->
+  <joint name="joint_front_left_thigh_pitch" type="revolute">
+    <origin rpy="0 0 0" xyz="0.0 0.097 0.0"/>
+    <parent link="link_front_left_hip"/>
+    <child link="link_front_left_thigh"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="23" lower="-2.618" upper="2.618" velocity="20"/>
+  </joint>
+
+  <link name="link_front_left_thigh">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.00144 -0.04127 -0.02940"/>
+      <mass value="1.71551"/>
+      <inertia ixx="10737.0842E-06" ixy="-86.37171E-06" ixz="216.87284E-06" iyy="8548.74788E-06" iyz="2131.25546E-06" izz="3618.27220E-06"/>
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="package://dobot_quad_v2/meshes/thigh_l.STL" scale="1 1 1"/>
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 1.5708 0" xyz="0.0 0.0 -0.1075"/>
+      <geometry>
+        <box size="0.215 0.04 0.06"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- =========================== calf pitch (RY) ======================== -->
+  <joint name="joint_front_left_calf_pitch" type="revolute">
+    <origin rpy="0 0 0" xyz="0.0 0.0 -0.215"/>
+    <parent link="link_front_left_thigh"/>
+    <child link="link_front_left_calf"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="55" lower="-2.53" upper="2.53" velocity="20"/>
+  </joint>
+
+  <link name="link_front_left_calf">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.00007 -0.000095 -0.103009"/>
+      <mass value="0.377"/>
+      <inertia ixx="3493.59E-06" ixy="0.344E-06" ixz="-0.796E-06" iyy="3516.197E-06" iyz="-2.401E-06" izz="93.614E-06"/>
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="package://dobot_quad_v2/meshes/calf.STL" scale="1 1 1"/>
+      </geometry>
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.0 0.0 -0.12"/>
+      <geometry>
+        <cylinder length="0.25" radius="0.02"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- ============================== foot =============================== -->
+  <!-- FIXED joint: Pinocchio merges this link into link_front_left_calf.  -->
+  <joint name="joint_front_left_foot" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 -0.245"/>
+    <parent link="link_front_left_calf"/>
+    <child link="link_front_left_foot"/>
+    <axis xyz="0 0 0"/>
+  </joint>
+
+  <link name="link_front_left_foot">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <mass value="0.05"/>
+      <inertia ixx="9.6E-06" ixy="0" ixz="0" iyy="9.6E-06" iyz="0" izz="9.6E-06"/>
+    </inertial>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.0 0 0"/>
+      <geometry>
+        <sphere radius="0.028"/>
+      </geometry>
+    </collision>
+  </link>
+
+</robot>

@@ -1,0 +1,90 @@
+<mujoco model="dobot_leg">
+  <!-- =================================================================== -->
+  <!-- Dobot 前左腿单腿辨识台架（固定基 3 DoF）                                -->
+  <!--                                                                     -->
+  <!-- 与 urdf/dobot_leg.urdf 是同一个机器人：body 位置 / 关节轴 / 惯性值      -->
+  <!-- 逐项对应（scripts/leg_identify.py 启动时会自动校验两份文件一致）。       -->
+  <!--                                                                     -->
+  <!-- 注意 <inertial> 里写的是 URDF 标称值，仅作占位：辨识实验运行时会被       -->
+  <!-- leg_identify.py 用扰动后的真值覆盖（body_mass/ipos/iquat/inertia）。   -->
+  <!-- inertiafromgeom="false" 保证 MuJoCo 只认显式惯性、绝不从几何反推。      -->
+  <!--                                                                     -->
+  <!-- 场景（地面/桌子/天空盒）纯视觉：所有 geom 默认 contype=0 conaffinity=0，-->
+  <!-- 不参与接触；腿悬空摆动，动力学与场景无关。                               -->
+  <!-- 世界原点 = abad 关节轴。桌面上表面 z=0，腿从桌沿(+y)探出悬空。           -->
+  <!-- 腿完全伸直最低到 z=-0.49，地面在 z=-0.75，永远够不着。                  -->
+  <!-- =================================================================== -->
+  <compiler angle="radian" meshdir="../meshes" inertiafromgeom="false" autolimits="false"/>
+  <option timestep="1e-4" gravity="0 0 -9.81" integrator="RK4"/>
+
+  <default>
+    <geom contype="0" conaffinity="0"/>
+  </default>
+
+  <visual>
+    <!-- 离屏渲染缓冲默认 640x480，截图脚本需要更大；原生 viewer 不受影响 -->
+    <global offwidth="1920" offheight="1080"/>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0"
+             width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge"
+             rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8"
+             width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true"
+              texrepeat="5 5" reflectance="0.2"/>
+    <material name="metal" rgba="0.752941 0.752941 0.752941 1"/>
+    <material name="wood" rgba="0.55 0.42 0.30 1"/>
+    <mesh name="hip" file="hip.STL"/>
+    <mesh name="thigh_l" file="thigh_l.STL"/>
+    <mesh name="calf" file="calf.STL"/>
+  </asset>
+
+  <worldbody>
+    <light name="top" pos="0 0 2" dir="0 0 -1" directional="true" diffuse="0.8 0.8 0.8"/>
+
+    <!-- 场景：地面 + 实验桌 + 桌沿安装座 -->
+    <geom name="floor" type="plane" pos="0 0 -0.75" size="0 0 0.05" material="groundplane"/>
+    <geom name="table_top" type="box" size="0.34 0.28 0.025" pos="0 -0.30 -0.025" material="wood"/>
+    <geom name="table_leg_1" type="box" size="0.022 0.022 0.35" pos="-0.30 -0.54 -0.40" material="wood"/>
+    <geom name="table_leg_2" type="box" size="0.022 0.022 0.35" pos="-0.30 -0.06 -0.40" material="wood"/>
+    <geom name="table_leg_3" type="box" size="0.022 0.022 0.35" pos="0.30 -0.54 -0.40" material="wood"/>
+    <geom name="table_leg_4" type="box" size="0.022 0.022 0.35" pos="0.30 -0.06 -0.40" material="wood"/>
+    <geom name="mount" type="box" size="0.06 0.08 0.02" pos="0 0 0.02" rgba="0.30 0.32 0.36 1"/>
+
+    <!-- 单腿：树结构 / 位置 / 轴与 dobot_leg.urdf 逐项对应 -->
+    <body name="link_front_left_hip" pos="0 0 0">
+      <joint name="joint_front_left_abad" type="hinge" axis="1 0 0" limited="false" armature="0"/>
+      <inertial pos="-0.02446 -0.01759 0" mass="0.08629"
+                fullinertia="3.249745e-05 7.998423e-05 7.589543e-05 1.776601e-05 9.4e-10 1.4e-10"/>
+      <geom type="mesh" mesh="hip" material="metal"/>
+
+      <body name="link_front_left_thigh" pos="0 0.097 0">
+        <joint name="joint_front_left_thigh_pitch" type="hinge" axis="0 1 0" limited="false" armature="0"/>
+        <inertial pos="0.00144 -0.04127 -0.0294" mass="1.71551"
+                  fullinertia="1.07370842e-02 8.54874788e-03 3.6182722e-03 -8.637171e-05 2.1687284e-04 2.13125546e-03"/>
+        <geom type="mesh" mesh="thigh_l" material="metal"/>
+
+        <body name="link_front_left_calf" pos="0 0 -0.215">
+          <joint name="joint_front_left_calf_pitch" type="hinge" axis="0 1 0" limited="false" armature="0"/>
+          <!-- calf+foot 复合惯量（URDF 里 foot 是 fixed joint，Pinocchio 会合并进 calf，
+               这里保持同一口径）。占位值，运行时被覆盖。 -->
+          <inertial pos="-6.1803279e-05 -8.3875878e-05 -0.11963558" mass="0.427"
+                    fullinertia="4.3932214e-03 4.4158282e-03 1.0321461e-04 3.4370643e-07 -3.5722453e-07 -1.8055190e-06"/>
+          <geom type="mesh" mesh="calf" material="metal"/>
+          <geom name="foot" type="sphere" size="0.028" pos="0 0 -0.245" rgba="0.2 0.2 0.2 1"/>
+          <site name="link_front_left_foot" pos="0 0 -0.245" size="0.005"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="act_joint_front_left_abad" joint="joint_front_left_abad" gear="1" ctrllimited="false"/>
+    <motor name="act_joint_front_left_thigh_pitch" joint="joint_front_left_thigh_pitch" gear="1" ctrllimited="false"/>
+    <motor name="act_joint_front_left_calf_pitch" joint="joint_front_left_calf_pitch" gear="1" ctrllimited="false"/>
+  </actuator>
+</mujoco>
