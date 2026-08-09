@@ -4,14 +4,18 @@ import matplotlib.pyplot as plt
 class PlotClass():
     def __init__(self, phi_nominal):
         self.phi_nominal = phi_nominal
-    
+        # Infer the link count from phi instead of hard-coding it: phi holds 10
+        # inertial parameters per link, so any robot works (13 for the Spot
+        # quadruped, 3 for a single fixed-base leg).
+        self.num_links = len(phi_nominal) // 10
+
     def plot_mass(self, phi_ident, title):
         # Extract the mass values (every 10th element starting from the 0th element)
         masses_prior = self.phi_nominal[::10]
         masses_calculated = phi_ident[::10]
 
         # Create an array representing the link indices
-        link_indices = np.arange(13)  # Links are numbered 1 to 13
+        link_indices = np.arange(self.num_links)
 
         # Plot the bar diagram
         fig, ax = plt.subplots(figsize=(10, 6))
@@ -34,7 +38,7 @@ class PlotClass():
         plt.grid()
 
     def plot_h(self, phi_ident, title):
-        num_links = 13
+        num_links = self.num_links
         num_params_per_link = 10
         
         # Initialize arrays to store h_x, h_y, h_z values
@@ -90,7 +94,7 @@ class PlotClass():
         plt.tight_layout()
 
     def plot_inertia(self, phi_ident, title):
-        num_links = 13
+        num_links = self.num_links
         num_params_per_link = 10
         
         # Initialize arrays to store h_x, h_y, h_z values
@@ -346,7 +350,7 @@ class PlotClass():
         plt.tight_layout()
         
     def plot_eigval(self, I_bar, I, J, C, trace, title):
-        num_links = 13
+        num_links = self.num_links
 
         # Plot the bar diagram
         fig, ax = plt.subplots(figsize=(10, 6))
