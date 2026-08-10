@@ -28,7 +28,8 @@ The codebase includes **two complementary solvers**:
 - `demo/` : runnable example scripts
 - `data/` : example datasets / logs
 - `files/spot_description/` : example robot model assets (URDF/meshes/etc.)
-- `environment.yml` : conda environment specification
+- `environment.yml` / `environment-win.yml` : conda environment specifications
+- `pyproject.toml` + `uv.lock` : uv (pip/PyPI) environment specification
 
 ---
 
@@ -40,15 +41,26 @@ git clone https://github.com/ShahramKhorshidi/system_identification.git
 cd system_identification
 ```
 
-### (2) Create the conda environment
-Using the provided environment file:
+### (2) Create the environment
+
+#### Option A — uv (recommended, Linux/macOS)
+`pyproject.toml` + `uv.lock` mirror `environment-win.yml` (free SDP solvers, no MOSEK):
 ```
-conda env create -f environment.yml
+uv sync --extra sim      # drop --extra sim if you do not need MuJoCo data generation
+```
+Then prefix commands with `uv run`, e.g. `uv run python demo/single_leg/leg_identify.py`.
+
+Note: the Pinocchio wheel on PyPI (`pin`) has no Windows build — on Windows use Option B.
+
+#### Option B — conda
+```
+conda env create -f environment.yml       # Linux only, build-pinned export
+conda env create -f environment-win.yml   # Windows
 conda activate sys_idn
 ```
 
-### (3) Installing MOSEK (required for the LMI/SDP solver)
-The LMI solver relies on MOSEK as the SDP backend (via CVXPY). MOSEK requires (i) installing the Python package and (ii) installing a license.
+### (3) Installing MOSEK (optional)
+The LMI solver defaults to CLARABEL and also supports SCS — both free and already installed by either option above. MOSEK is only needed if you explicitly pass `solver="MOSEK"`; it requires (i) installing the Python package and (ii) installing a license.
 
 ### (i) Install the MOSEK Python package
 Recommended (Conda):

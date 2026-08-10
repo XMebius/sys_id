@@ -1,0 +1,48 @@
+[project]
+name = "sys-id"
+version = "0.1.0"
+description = "Rigid-body inertial parameter identification (LMI / NLS) for legged robots"
+readme = "README.md"
+requires-python = ">=3.10,<3.11"
+
+# Mirrors environment-win.yml. Conda name -> PyPI name differences:
+#   pinocchio      -> pin            (upstream publishes the Python bindings as `pin`)
+#   urdf_parser_py -> urdf-parser-py (already a pip dep in the yml)
+# MOSEK is deliberately omitted (commercial); clarabel / scs are the free SDP
+# solvers used instead -- see src/solver/lmi_solver.py:115.
+dependencies = [
+    # numerics and plotting
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "pyyaml",
+    # robot dynamics
+    "pin==3.7.*",
+    "trimesh",
+    # optimization
+    "casadi",
+    "cvxpy",
+    "clarabel",
+    "scs",
+    # urdf_parser_py and its dependency
+    "lxml",
+    "urdf-parser-py==0.0.4",
+]
+
+[project.optional-dependencies]
+# Not in environment-win.yml, but demo/single_leg/leg_data_gen.py imports it.
+sim = ["mujoco"]
+
+[tool.uv]
+# Virtual project: dependencies only, the repo itself is not installed as a
+# package. Demos add the repo root to sys.path themselves.
+package = false
+
+# pin 3.7.0 (released 2025-06-06) is a cmeel binary wheel that dynamically links
+# the shared libraries shipped by the packages below, but its metadata only
+# gives open lower bounds (e.g. `cmeel-urdfdom >= 4`). Newer releases bump the
+# soname -- cmeel-urdfdom 6 gives liburdfdom_*.so.6, cmeel-tinyxml2 11 gives
+# libtinyxml2.so.11 -- and `import pinocchio` then dies with
+# "cannot open shared object file". Freeze that native stack at what existed
+# when pin 3.7.0 was built; pure-Python deps stay unconstrained.
+exclude-newer-package = { pin = "2025-06-07T00:00:00Z", cmeel = "2025-06-07T00:00:00Z", cmeel-boost = "2025-06-07T00:00:00Z", cmeel-urdfdom = "2025-06-07T00:00:00Z", cmeel-tinyxml2 = "2025-06-07T00:00:00Z", cmeel-console-bridge = "2025-06-07T00:00:00Z", cmeel-assimp = "2025-06-07T00:00:00Z", cmeel-octomap = "2025-06-07T00:00:00Z", cmeel-qhull = "2025-06-07T00:00:00Z", cmeel-zlib = "2025-06-07T00:00:00Z", coal = "2025-06-07T00:00:00Z", eigenpy = "2025-06-07T00:00:00Z" }
